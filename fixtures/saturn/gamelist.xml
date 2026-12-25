@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gameList>
+  <game>
+    <path>./Jogo Ficticio UGEE 01.cue</path>
+    <name>Jogo Fictício UGEE 01</name>
+    <desc>Primeira entrada artificial para testar o UGEE.</desc>
+    <developer>Estudio de Teste</developer>
+    <publisher>UGEE</publisher>
+    <genre>Teste</genre>
+    <players>1</players>
+  </game>
+  <game>
+    <path>./Jogo Ficticio UGEE 02.cue</path>
+    <name>Jogo Fictício UGEE 02</name>
+    <desc>Segunda entrada artificial para testar o UGEE.</desc>
+    <developer>Estudio de Teste</developer>
+    <publisher>UGEE</publisher>
+    <genre>Teste</genre>
+    <players>2</players>
+  </game>
+  <folder>
+    <path>./Extras</path>
+    <name>Extras</name>
+  </folder>
+</gameList>

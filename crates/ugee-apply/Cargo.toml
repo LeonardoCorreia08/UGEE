@@ -1,0 +1,10 @@
+[package]
+name = "ugee-apply"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+ugee-domain = { path = "../ugee-domain" }
+ugee-library = { path = "../ugee-library" }
+ugee-sync = { path = "../ugee-sync" }

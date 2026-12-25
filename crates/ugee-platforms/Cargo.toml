@@ -1,0 +1,8 @@
+[package]
+name = "ugee-platforms"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+roxmltree = "0.21.3"
+ugee-domain = { path = "../ugee-domain" }

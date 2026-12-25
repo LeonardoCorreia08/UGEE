@@ -1,0 +1,30 @@
+{
+  "platformId": "saturn",
+  "sourceFile": ".\\fixtures\\saturn\\gamelist.xml",
+  "baseDirectory": ".\\fixtures\\saturn",
+  "options": {
+    "checkGamePaths": true,
+    "checkMediaReferences": true
+  },
+  "stats": {
+    "gamesChecked": 2,
+    "gameFilesFound": 2,
+    "gameFilesMissing": 0,
+    "gameFilesInaccessible": 0,
+    "gamePathsDirectories": 0,
+    "gamePathsOther": 0,
+    "gamePathsInvalid": 0,
+    "duplicateGamePaths": 0,
+    "mediaReferencesChecked": 0,
+    "mediaFilesFound": 0,
+    "mediaMissing": 0,
+    "mediaDirectories": 0,
+    "mediaInaccessible": 0,
+    "mediaOther": 0,
+    "mediaPathsInvalid": 0,
+    "errors": 0,
+    "warnings": 0,
+    "findings": 0
+  },
+  "findings": []
+}

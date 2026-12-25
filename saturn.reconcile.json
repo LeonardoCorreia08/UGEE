@@ -1,0 +1,31 @@
+{
+  "platformId": "saturn",
+  "options": {
+    "pathComparison": "caseInsensitive"
+  },
+  "stats": {
+    "existingGames": 2,
+    "scannedGames": 2,
+    "matched": 2,
+    "added": 0,
+    "missing": 0,
+    "conflicts": 0
+  },
+  "matched": [
+    {
+      "existingIndex": 0,
+      "scannedIndex": 0,
+      "existingPath": "./Jogo Ficticio UGEE 01.cue",
+      "scannedPath": "./Jogo Ficticio UGEE 01.cue"
+    },
+    {
+      "existingIndex": 1,
+      "scannedIndex": 1,
+      "existingPath": "./Jogo Ficticio UGEE 02.cue",
+      "scannedPath": "./Jogo Ficticio UGEE 02.cue"
+    }
+  ],
+  "added": [],
+  "missing": [],
+  "conflicts": []
+}

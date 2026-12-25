@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101114" />
+    <meta
+      name="description"
+      content="UGEE — ambiente de gerenciamento e recompilação de jogos."
+    />
+    <title>UGEE</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="UGEE início">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="brand-copy">
+            <strong>UGEE</strong>
+            <small>UNIVERSAL GAME ENGINE ENVIRONMENT</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" aria-label="Navegação principal">
+          <button class="nav-item active" type="button" data-nav="library">Biblioteca</button>
+          <button class="nav-item" type="button" data-nav="platforms">Plataformas</button>
+          <button class="nav-item" type="button" data-nav="settings">Configurações</button>
+        </nav>
+
+        <div class="topbar-status">
+          <span class="engine-dot"></span>
+          <span>ENGINE RUST</span>
+          <span class="version" id="app-version">v0.1.0</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="main-column" aria-label="Biblioteca UGEE">
+          <section class="hero-panel">
+            <div class="hero-art" aria-hidden="true">
+              <div class="art-grid"></div>
+              <div class="art-sun"></div>
+              <div class="art-ring art-ring-one"></div>
+              <div class="art-ring art-ring-two"></div>
+              <div class="art-scanline"></div>
+              <div class="art-coordinates">UGEE / CORE / 001</div>
+              <div class="art-corner art-corner-top"></div>
+              <div class="art-corner art-corner-bottom"></div>
+            </div>
+
+            <div class="hero-content">
+              <div class="eyebrow"><span class="eyebrow-line"></span><span id="hero-eyebrow">AMBIENTE DE JOGOS</span></div>
+              <p class="hero-kicker" id="hero-kicker">SEU ACERVO, SOB SEU CONTROLE</p>
+              <h1 id="selected-platform-name">Bem-vindo ao <em>UGEE</em></h1>
+              <p class="hero-description" id="selected-platform-description">
+                Carregue as configurações da sua instalação para importar o catálogo real de plataformas.
+                O núcleo Rust continuará responsável pelos dados e pelas operações.
+              </p>
+              <div class="hero-meta" id="selected-platform-meta">
+                <span class="meta-chip">NÚCLEO RUST</span>
+                <span class="meta-chip">CATÁLOGO NÃO CARREGADO</span>
+              </div>
+            </div>
+
+            <div class="hero-bottom">
+              <div>
+                <span class="hero-bottom-label">PLATAFORMA SELECIONADA</span>
+                <strong id="selected-platform-id">—</strong>
+              </div>
+              <div class="hero-bottom-divider"></div>
+              <div>
+                <span class="hero-bottom-label">EMULADORES</span>
+                <strong id="selected-emulator-count">—</strong>
+              </div>
+              <div class="hero-bottom-divider"></div>
+              <div>
+                <span class="hero-bottom-label">EXTENSÕES</span>
+                <strong id="selected-extension-count">—</strong>
+              </div>
+            </div>
+          </section>
+
+          <section class="catalog-setup" id="catalog-setup" aria-labelledby="setup-title">
+            <div class="section-heading">
+              <div>
+                <span class="section-overline">PRIMEIRO ACESSO</span>
+                <h2 id="setup-title">Conectar catálogo</h2>
+              </div>
+              <span class="setup-state" id="catalog-state">AGUARDANDO ARQUIVOS</span>
+            </div>
+
+            <p class="setup-description">
+              Selecione os dois arquivos de configuração da instalação que deseja importar.
+              Nenhum caminho é presumido pelo UGEE.
+            </p>
+
+            <div class="file-selectors">
+              <div class="file-selector">
+                <div class="file-icon" aria-hidden="true">CFG</div>
+                <div class="file-copy">
+                  <strong>es_systems.cfg</strong>
+                  <span id="systems-path">Nenhum arquivo selecionado</span>
+                </div>
+                <button class="secondary-button" id="choose-systems" type="button">Selecionar</button>
+              </div>
+
+              <div class="file-selector">
+                <div class="file-icon" aria-hidden="true">CFG</div>
+                <div class="file-copy">
+                  <strong>es_settings.cfg</strong>
+                  <span id="settings-path">Nenhum arquivo selecionado</span>
+                </div>
+                <button class="secondary-button" id="choose-settings" type="button">Selecionar</button>
+              </div>
+            </div>
+
+            <div class="setup-actions">
+              <p class="setup-feedback" id="setup-feedback" role="status" aria-live="polite">
+                Os arquivos são lidos pelo núcleo Rust. As configurações sensíveis não são exibidas na interface.
+              </p>
+              <button class="primary-button" id="load-catalog" type="button" disabled>
+                <span>Carregar catálogo</span><span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="game-library-panel" id="game-library-panel" aria-labelledby="game-library-title">
+            <header class="game-library-heading">
+              <div>
+                <span class="section-overline">CATÁLOGO POR PLATAFORMA</span>
+                <h2 id="game-library-title">Biblioteca de jogos</h2>
+              </div>
+              <span class="setup-state" id="game-library-state">SEM CATÁLOGO</span>
+            </header>
+
+            <div class="game-source-controls">
+              <div class="game-source-file">
+                <div class="game-source-copy">
+                  <span class="game-source-platform" id="game-platform-label">Aguardando catálogo de plataformas</span>
+                  <span class="game-source-path" id="gamelist-path">Importe as configurações para habilitar a biblioteca.</span>
+                </div>
+                <button class="secondary-button" id="choose-gamelist" type="button" disabled>
+                  Selecionar gamelist.xml
+                </button>
+              </div>
+
+              <div class="game-search-controls">
+                <input id="game-search" type="search" placeholder="Pesquisar nome, gênero, caminho..." disabled />
+                <button class="secondary-button" id="search-games" type="button" disabled>Pesquisar</button>
+                <button class="secondary-button clear-search-button" id="clear-game-search" type="button" disabled>Limpar</button>
+              </div>
+            </div>
+
+            <p class="game-library-note">
+              Selecione o XML de dados da plataforma com raiz <code>&lt;gameList&gt;</code>.
+              Arquivos de tema com raiz <code>&lt;theme&gt;</code> não são listas de jogos.
+            </p>
+
+            <p class="game-library-feedback" id="game-library-feedback" role="status" aria-live="polite">
+              A lista de jogos será consultada pelo núcleo Rust. Selecione uma plataforma e indique seu arquivo gamelist.xml.
+            </p>
+
+            <div class="game-browser">
+              <section class="game-list-panel" aria-label="Lista de jogos">
+                <header class="game-list-heading">
+                  <div>
+                    <span class="section-overline">ENTRADAS ENCONTRADAS</span>
+                    <strong id="game-count">00</strong>
+                  </div>
+                  <span class="game-page-label" id="game-page-label">PÁGINA —</span>
+                </header>
+                <div class="game-list" id="game-list">
+                  <div class="game-list-empty">
+                    <span class="game-empty-marker">—</span>
+                    <strong>Biblioteca sem jogos</strong>
+                    <span>Selecione uma plataforma e abra a gamelist.xml correspondente.</span>
+                  </div>
+                </div>
+                <footer class="game-pagination">
+                  <button class="secondary-button" id="previous-game-page" type="button" disabled>Anterior</button>
+                  <button class="secondary-button" id="next-game-page" type="button" disabled>Próxima</button>
+                </footer>
+              </section>
+
+              <section class="game-details-panel" aria-label="Detalhes do jogo">
+                <div class="game-details-empty" id="game-details-empty">
+                  <div class="game-detail-empty-mark">＋</div>
+                  <strong>Nenhum jogo selecionado</strong>
+                  <span>Os metadados e as mídias aparecerão aqui.</span>
+                </div>
+
+                <div class="game-details-content" id="game-details-content" hidden>
+                  <div class="game-detail-top">
+                    <div class="game-cover-frame">
+                      <img id="game-cover" alt="" hidden />
+                      <div class="game-cover-placeholder" id="game-cover-placeholder">
+                        <span>UGEE</span>
+                        <small>SEM ARTE DISPONÍVEL</small>
+                      </div>
+                    </div>
+                    <div class="game-detail-heading">
+                      <span class="game-detail-kind" id="game-detail-kind">JOGO</span>
+                      <h3 id="game-detail-title">—</h3>
+                      <p class="game-detail-path" id="game-detail-path">—</p>
+                      <p class="game-description" id="game-description">—</p>
+                    </div>
+                  </div>
+
+                  <div class="game-detail-metadata" id="game-detail-metadata"></div>
+                  <div class="game-media-status" id="game-media-status"></div>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <footer class="main-footer">
+            <span>UGEE DESKTOP <span id="footer-version">0.1.0</span></span>
+            <span>INTERFACE TYPE SCRIPT · MOTOR RUST</span>
+          </footer>
+        </section>
+
+        <aside class="platform-rail" id="platform-rail" aria-label="Lista de plataformas">
+          <div class="rail-header">
+            <div>
+              <span class="section-overline">SEU ACERVO</span>
+              <h2>Plataformas</h2>
+            </div>
+            <span class="platform-total" id="platform-total">00</span>
+          </div>
+
+          <div class="rail-summary">
+            <span class="rail-summary-dot"></span>
+            <span id="rail-summary-text">Catálogo ainda não importado</span>
+          </div>
+
+          <div class="platform-list" id="platform-list">
+            <div class="empty-platforms">
+              <div class="empty-symbol" aria-hidden="true">＋</div>
+              <strong>Nenhuma plataforma</strong>
+              <span>Importe o catálogo para preencher esta lista com seus sistemas.</span>
+            </div>
+          </div>
+
+          <div class="rail-footer">
+            <span class="rail-footer-line"></span>
+            <span>SELEÇÃO DE SISTEMA</span>
+          </div>
+        </aside>
+      </main>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

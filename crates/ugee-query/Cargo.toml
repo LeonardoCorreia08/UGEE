@@ -1,0 +1,10 @@
+[package]
+name = "ugee-query"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+ugee-domain = { path = "../ugee-domain" }
+ugee-state = { path = "../ugee-state" }
+ugee-index = { path = "../ugee-index" }

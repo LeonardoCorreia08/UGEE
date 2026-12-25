@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gameList>
+  <game>
+    <path>./Panzer Dragoon Saga (Disc 1).cue</path>
+    <name>Panzer Dragoon Saga</name>
+    <desc>Descrição com &amp; e &lt;texto&gt; preservados.</desc>
+    <image>./images/panzer-dragoon-saga.png</image>
+    <thumbnail>./thumbnails/panzer-dragoon-saga.png</thumbnail>
+    <video>./videos/panzer-dragoon-saga.mp4</video>
+    <marquee>./marquee/panzer-dragoon-saga.png</marquee>
+    <fanart>./fanart/panzer-dragoon-saga.jpg</fanart>
+    <rating>0.95</rating>
+    <releasedate>19980305T000000</releasedate>
+    <developer>Team Andromeda</developer>
+    <publisher>Sega</publisher>
+    <genre>RPG</genre>
+    <players>1</players>
+    <favorite>true</favorite>
+    <playcount>12</playcount>
+    <lastplayed>20261220T210000</lastplayed>
+    <hash>sample-hash</hash>
+    <genreid>42</genreid>
+    <region>Europe</region>
+  </game>
+  <game>
+    <path>./Sonic R (Europe).cue</path>
+    <name>Sonic R</name>
+    <image>~/Emulation/media/saturn/sonic-r.png</image>
+    <video>D:/GPBOX/videos/sonic-r.mp4</video>
+    <rating>0.72</rating>
+    <players>1-2</players>
+    <favorite>0</favorite>
+  </game>
+  <folder>
+    <path>./Homebrew</path>
+    <name>Homebrew</name>
+    <image>./images/folder-homebrew.png</image>
+    <thumbnail>./thumbnails/folder-homebrew.png</thumbnail>
+  </folder>
+</gameList>

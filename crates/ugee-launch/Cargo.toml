@@ -1,0 +1,8 @@
+[package]
+name = "ugee-launch"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+ugee-domain = { path = "../ugee-domain" }

@@ -1,0 +1,13 @@
+[package]
+name = "ugee-config"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+roxmltree = "0.21.3"
+ugee-domain = { path = "../ugee-domain" }
+
+[dev-dependencies]
+ugee-platforms = { path = "../ugee-platforms" }
+serde_json = "1.0.157"

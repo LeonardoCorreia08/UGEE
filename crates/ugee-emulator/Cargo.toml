@@ -1,0 +1,9 @@
+[package]
+name = "ugee-emulator"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ugee-domain = { path = "../ugee-domain" }

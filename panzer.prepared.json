@@ -1,0 +1,18 @@
+{
+  "platformId": "saturn",
+  "gamePath": "./Jogo Ficticio UGEE 01.cue",
+  "emulatorId": "libretro",
+  "coreId": "mednafen_saturn",
+  "program": "D:\\UGEE-TEST\\GPBOX\\emulatorLauncher.exe",
+  "args": [
+    "D:\\UGEE-TEST\\controllers.cfg",
+    "-system",
+    "saturn",
+    "-emulator",
+    "libretro",
+    "-core",
+    "mednafen_saturn",
+    "-rom",
+    "./Jogo Ficticio UGEE 01.cue"
+  ]
+}

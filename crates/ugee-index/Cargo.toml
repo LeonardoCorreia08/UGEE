@@ -1,0 +1,7 @@
+[package]
+name = "ugee-index"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ugee-domain = { path = "../ugee-domain" }

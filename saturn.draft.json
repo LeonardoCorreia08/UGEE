@@ -1,0 +1,85 @@
+{
+  "catalog": {
+    "platformId": "saturn",
+    "sourceFile": "D:\\Github\\UGEE\\fixtures\\saturn\\gamelist.xml",
+    "entries": [
+      {
+        "kind": "game",
+        "path": "./Jogo Ficticio UGEE 01.cue",
+        "name": "Jogo Fictício UGEE 01",
+        "description": "Primeira entrada artificial para testar o UGEE.",
+        "rating": null,
+        "releaseDate": null,
+        "developer": "Estudio de Teste",
+        "publisher": "UGEE",
+        "genre": "Teste",
+        "players": "1",
+        "favorite": null,
+        "playCount": null,
+        "lastPlayed": null,
+        "hidden": null,
+        "kidGame": null,
+        "hash": null,
+        "media": {
+          "references": {}
+        },
+        "extraMetadata": {}
+      },
+      {
+        "kind": "game",
+        "path": "./Jogo Ficticio UGEE 02.cue",
+        "name": "Jogo Fictício UGEE 02",
+        "description": "Segunda entrada artificial para testar o UGEE.",
+        "rating": null,
+        "releaseDate": null,
+        "developer": "Estudio de Teste",
+        "publisher": "UGEE",
+        "genre": "Teste",
+        "players": "2",
+        "favorite": null,
+        "playCount": null,
+        "lastPlayed": null,
+        "hidden": null,
+        "kidGame": null,
+        "hash": null,
+        "media": {
+          "references": {}
+        },
+        "extraMetadata": {}
+      },
+      {
+        "kind": "folder",
+        "path": "./Extras",
+        "name": "Extras",
+        "description": null,
+        "rating": null,
+        "releaseDate": null,
+        "developer": null,
+        "publisher": null,
+        "genre": null,
+        "players": null,
+        "favorite": null,
+        "playCount": null,
+        "lastPlayed": null,
+        "hidden": null,
+        "kidGame": null,
+        "hash": null,
+        "media": {
+          "references": {}
+        },
+        "extraMetadata": {}
+      }
+    ]
+  },
+  "stats": {
+    "existingGames": 2,
+    "scannedGames": 2,
+    "matchedPreserved": 2,
+    "addedIncluded": 0,
+    "missingRetained": 0,
+    "missingOmitted": 0,
+    "foldersPreserved": 1,
+    "outputGames": 2,
+    "outputEntries": 3
+  }
+}

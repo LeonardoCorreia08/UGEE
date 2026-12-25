@@ -1,0 +1,11 @@
+[package]
+name = "ugee-media"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+ugee-domain = { path = "../ugee-domain" }
+
+[dev-dependencies]
+ugee-library = { path = "../ugee-library" }

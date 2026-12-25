@@ -1,0 +1,62 @@
+{
+  "catalog": {
+    "platformId": "saturn",
+    "sourceFile": null,
+    "entries": [
+      {
+        "kind": "game",
+        "path": "./Jogo Ficticio UGEE 01.cue",
+        "name": "Jogo Ficticio UGEE 01",
+        "description": null,
+        "rating": null,
+        "releaseDate": null,
+        "developer": null,
+        "publisher": null,
+        "genre": null,
+        "players": null,
+        "favorite": null,
+        "playCount": null,
+        "lastPlayed": null,
+        "hidden": null,
+        "kidGame": null,
+        "hash": null,
+        "media": {
+          "references": {}
+        },
+        "extraMetadata": {}
+      },
+      {
+        "kind": "game",
+        "path": "./Jogo Ficticio UGEE 02.cue",
+        "name": "Jogo Ficticio UGEE 02",
+        "description": null,
+        "rating": null,
+        "releaseDate": null,
+        "developer": null,
+        "publisher": null,
+        "genre": null,
+        "players": null,
+        "favorite": null,
+        "playCount": null,
+        "lastPlayed": null,
+        "hidden": null,
+        "kidGame": null,
+        "hash": null,
+        "media": {
+          "references": {}
+        },
+        "extraMetadata": {}
+      }
+    ]
+  },
+  "stats": {
+    "directoriesScanned": 1,
+    "filesExamined": 3,
+    "gamesFound": 2,
+    "unsupportedFiles": 1,
+    "hiddenEntriesSkipped": 0,
+    "symbolicLinksSkipped": 0,
+    "readErrors": 0
+  },
+  "diagnostics": []
+}

@@ -1,0 +1,23 @@
+[package]
+name = "ugee-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ugee-domain = { path = "../ugee-domain" }
+ugee-platforms = { path = "../ugee-platforms" }
+ugee-library = { path = "../ugee-library" }
+ugee-config = { path = "../ugee-config" }
+ugee-media = { path = "../ugee-media" }
+ugee-launch = { path = "../ugee-launch" }
+ugee-runtime = { path = "../ugee-runtime" }
+ugee-orchestrator = { path = "../ugee-orchestrator" }
+ugee-state = { path = "../ugee-state" }
+ugee-query = { path = "../ugee-query" }
+ugee-scan = { path = "../ugee-scan" }
+ugee-reconcile = { path = "../ugee-reconcile" }
+ugee-sync = { path = "../ugee-sync" }
+ugee-apply = { path = "../ugee-apply" }
+ugee-audit = { path = "../ugee-audit" }
+ugee-emulator = { path = "../ugee-emulator" }
+ugee-input = { path = "../ugee-input" }

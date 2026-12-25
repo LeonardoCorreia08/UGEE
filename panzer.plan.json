@@ -1,0 +1,53 @@
+{
+  "platformId": "saturn",
+  "platformKey": "saturn::~\\..\\roms\\saturn",
+  "gamePath": "./Jogo Ficticio UGEE 01.cue",
+  "gameName": "Jogo Fictício UGEE 01",
+  "emulatorId": "libretro",
+  "coreId": "mednafen_saturn",
+  "commandTemplate": "%HOME%\\emulatorLauncher.exe %CONTROLLERSCONFIG% -system %SYSTEM% -emulator %EMULATOR% -core %CORE% -rom %ROM%",
+  "commandTemplateSource": "platform",
+  "bindings": [
+    {
+      "placeholder": "%HOME%",
+      "value": null,
+      "kind": "runtime"
+    },
+    {
+      "placeholder": "%CONTROLLERSCONFIG%",
+      "value": null,
+      "kind": "runtime"
+    },
+    {
+      "placeholder": "%SYSTEM%",
+      "value": "saturn",
+      "kind": "platformId"
+    },
+    {
+      "placeholder": "%EMULATOR%",
+      "value": "libretro",
+      "kind": "emulatorId"
+    },
+    {
+      "placeholder": "%CORE%",
+      "value": "mednafen_saturn",
+      "kind": "coreId"
+    },
+    {
+      "placeholder": "%ROM%",
+      "value": "./Jogo Ficticio UGEE 01.cue",
+      "kind": "romPath"
+    }
+  ],
+  "readiness": "requiresRuntimeBindings",
+  "warnings": [
+    {
+      "kind": "runtimePlaceholderRequired",
+      "placeholder": "%HOME%"
+    },
+    {
+      "kind": "runtimePlaceholderRequired",
+      "placeholder": "%CONTROLLERSCONFIG%"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+[package]
+name = "ugee-sync"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+ugee-domain = { path = "../ugee-domain" }
+ugee-reconcile = { path = "../ugee-reconcile" }
+
+[dev-dependencies]
+ugee-library = { path = "../ugee-library" }

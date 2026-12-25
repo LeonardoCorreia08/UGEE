@@ -1,0 +1,9 @@
+[package]
+name = "ugee-audit"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+ugee-domain = { path = "../ugee-domain" }
+ugee-media = { path = "../ugee-media" }

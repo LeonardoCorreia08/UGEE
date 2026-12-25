@@ -1,0 +1,10 @@
+[package]
+name = "ugee-orchestrator"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ugee-domain = { path = "../ugee-domain" }
+ugee-launch = { path = "../ugee-launch" }
+ugee-runtime = { path = "../ugee-runtime" }
+ugee-session = { path = "../ugee-session" }
