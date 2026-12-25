@@ -3443,6 +3443,7 @@ dependencies = [
  "ugee-orchestrator",
  "ugee-platforms",
  "ugee-query",
+ "ugee-recompiler",
  "ugee-reconcile",
  "ugee-runtime",
  "ugee-scan",
@@ -3544,6 +3545,16 @@ dependencies = [
  "ugee-domain",
  "ugee-index",
  "ugee-state",
+]
+
+[[package]]
+name = "ugee-recompiler"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "ugee-binary",
 ]
 
 [[package]]

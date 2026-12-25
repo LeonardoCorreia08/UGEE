@@ -8,6 +8,8 @@ pub enum BinaryFormat {
     NesUnif,
     Nintendo64Rom,
     MegaDriveRom,
+    SuperNintendoRom,
+    Atari2600Rom,
     GameBoyRom,
     GameBoyColorRom,
     GameBoyAdvanceRom,
@@ -31,6 +33,8 @@ impl BinaryFormat {
             Self::NesUnif => "Nintendo Entertainment System (UNIF)",
             Self::Nintendo64Rom => "Nintendo 64 ROM",
             Self::MegaDriveRom => "Sega Mega Drive / Genesis ROM",
+            Self::SuperNintendoRom => "Super Nintendo / Super Famicom ROM",
+            Self::Atari2600Rom => "Atari 2600 cartridge ROM",
             Self::GameBoyRom => "Game Boy ROM",
             Self::GameBoyColorRom => "Game Boy Color ROM",
             Self::GameBoyAdvanceRom => "Game Boy Advance ROM",
@@ -53,6 +57,7 @@ impl BinaryFormat {
 pub enum BinaryFamily {
     Nintendo,
     Sega,
+    Atari,
     Sony,
     GenericExecutable,
     DiskImage,
@@ -63,6 +68,7 @@ pub enum BinaryFamily {
 #[serde(rename_all = "snake_case")]
 pub enum CpuArchitecture {
     Mos6502,
+    Mos6507,
     Wdc65816,
     Mips,
     M68k,

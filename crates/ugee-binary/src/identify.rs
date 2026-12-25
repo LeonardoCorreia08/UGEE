@@ -17,6 +17,25 @@ const GB_LOGO: [u8; 48] = [
 /// A função não executa o conteúdo, não altera o arquivo e não tenta
 /// inferir uma plataforma quando a assinatura disponível é ambígua.
 pub fn identify_bytes(file_name: &str, bytes: &[u8]) -> BinaryIdentification {
+    // ROM Atari 2600 não possui magic bytes. A identificação de confiança alta
+    // exige extensão .a26, tamanho de cartucho 2/4 KiB e vetor RESET coerente.
+    if extension_of(file_name).as_deref() == Some("a26") {
+        if let Some((rom_size, reset_vector)) = detect_atari2600_cartridge(bytes) {
+            return identified(
+                BinaryFormat::Atari2600Rom,
+                BinaryFamily::Atari,
+                DetectionConfidence::High,
+                DetectionMethod::HeaderStructure,
+                Some(CpuArchitecture::Mos6507),
+                Some(Endianness::Little),
+                Some((rom_size - 4) as u64),
+                bytes.get(rom_size - 4..rom_size - 2),
+                &format!(
+                    "Cartucho Atari 2600 de {rom_size} bytes; vetor RESET=0x{reset_vector:04X} compatível com o mapeamento fixo."
+                ),
+            );
+        }
+    }
     if bytes.starts_with(b"PS-X EXE") {
         return identified(
             BinaryFormat::PlaystationExecutable,
@@ -29,6 +48,23 @@ pub fn identify_bytes(file_name: &str, bytes: &[u8]) -> BinaryIdentification {
             Some(&bytes[..8]),
             "Assinatura PS-X EXE encontrada no início do arquivo.",
         );
+    }
+
+    if let Some((offset, mapping, checksum_valid)) = detect_snes_header(bytes) {
+        let confidence = if checksum_valid { DetectionConfidence::High } else { DetectionConfidence::Medium };
+        let mut result = identified(
+            BinaryFormat::SuperNintendoRom,
+            BinaryFamily::Nintendo,
+            confidence,
+            DetectionMethod::HeaderStructure,
+            Some(CpuArchitecture::Wdc65816),
+            Some(Endianness::Little),
+            Some(offset as u64),
+            bytes.get(offset + 0x15..offset + 0x20),
+            &format!("Cabeçalho SNES plausível ({mapping}); checksum complementar {}.", if checksum_valid {"válido"} else {"não confirmado"}),
+        );
+        if !checksum_valid { result.notes.push("Identificação baseada no modo de mapeamento e vetor de reset; checksum pode estar ausente ou incorreto.".into()); }
+        return result;
     }
 
     if bytes.starts_with(b"NES\x1A") {
@@ -304,6 +340,21 @@ fn identified(
     }
 }
 
+fn detect_atari2600_cartridge(bytes: &[u8]) -> Option<(usize, u16)> {
+    if !matches!(bytes.len(), 2048 | 4096) {
+        return None;
+    }
+    // NMI/RESET/IRQ-BRK são os seis bytes finais; RESET fica em len-4..len-2.
+    // O 6507 expõe apenas A0..A12, portanto o cartucho é selecionado por 0x1000..0x1FFF.
+    let vector_offset = bytes.len().checked_sub(4)?;
+    let reset = u16::from_le_bytes([*bytes.get(vector_offset)?, *bytes.get(vector_offset + 1)?]);
+    let bus_address = reset & 0x1FFF;
+    if !(0x1000..=0x1FFF).contains(&bus_address) {
+        return None;
+    }
+    Some((bytes.len(), reset))
+}
+
 fn extension_of(file_name: &str) -> Option<String> {
     std::path::Path::new(file_name)
         .extension()
@@ -315,6 +366,8 @@ fn extension_fallback(
     extension: Option<&str>,
 ) -> Option<(BinaryFormat, BinaryFamily, Option<CpuArchitecture>, Option<Endianness>, &'static str)> {
     let value = match extension? {
+        "a26" => (BinaryFormat::Atari2600Rom, BinaryFamily::Atari, Some(CpuArchitecture::Mos6507), Some(Endianness::Little), "Extensão .a26 reconhecida, mas tamanho/vetor RESET não validaram um cartucho fixo de 2/4 KiB."),
+        "sfc" | "smc" => (BinaryFormat::SuperNintendoRom, BinaryFamily::Nintendo, Some(CpuArchitecture::Wdc65816), Some(Endianness::Little), "Extensão SNES reconhecida; cabeçalho de mapeamento não confirmado."),
         "nes" => (BinaryFormat::NesInes, BinaryFamily::Nintendo, Some(CpuArchitecture::Mos6502), Some(Endianness::Little), "Extensão .nes reconhecida; assinatura iNES/UNIF não confirmada."),
         "unf" | "unif" => (BinaryFormat::NesUnif, BinaryFamily::Nintendo, Some(CpuArchitecture::Mos6502), Some(Endianness::Little), "Extensão UNIF reconhecida; cabeçalho não confirmado."),
         "z64" | "n64" | "v64" => (BinaryFormat::Nintendo64Rom, BinaryFamily::Nintendo, Some(CpuArchitecture::Mips), None, "Extensão de ROM Nintendo 64 reconhecida; ordem de bytes não confirmada."),
@@ -339,6 +392,31 @@ fn looks_like_cue_sheet(bytes: &[u8]) -> bool {
         let upper = line.to_ascii_uppercase();
         upper.starts_with("FILE ") || upper.starts_with("REM ") || upper.starts_with("PERFORMER ")
     })
+}
+
+
+fn detect_snes_header(bytes: &[u8]) -> Option<(usize, &'static str, bool)> {
+    let candidates = [
+        (0x7FC0usize, "LoROM", &[0x20u8, 0x30, 0x32][..]),
+        (0xFFC0usize, "HiROM", &[0x21u8, 0x31, 0x35, 0x3A][..]),
+        (0x40FFC0usize, "ExHiROM", &[0x25u8, 0x35][..]),
+    ];
+    for (base, name, modes) in candidates {
+        for copier in [0usize, 512usize] {
+            let offset = base + copier;
+            if offset + 0x40 > bytes.len() { continue; }
+            if !modes.contains(&bytes[offset + 0x15]) { continue; }
+            let reset = u16::from_le_bytes([bytes[offset + 0x3C], bytes[offset + 0x3D]]);
+            if reset < 0x8000 { continue; }
+            let title = &bytes[offset..offset + 21];
+            let printable = title.iter().filter(|b| b.is_ascii_graphic() || **b == b' ').count();
+            if printable < 12 { continue; }
+            let complement = u16::from_le_bytes([bytes[offset + 0x1C], bytes[offset + 0x1D]]);
+            let checksum = u16::from_le_bytes([bytes[offset + 0x1E], bytes[offset + 0x1F]]);
+            return Some((offset, name, complement ^ checksum == 0xFFFF && checksum != 0));
+        }
+    }
+    None
 }
 
 fn is_ascii_code(bytes: &[u8]) -> bool {
@@ -507,6 +585,32 @@ mod tests {
         let result = identify_bytes("disc.bin", b"MComprHD");
         assert_eq!(result.format, BinaryFormat::ChdDiskImage);
         assert_eq!(result.method, DetectionMethod::MagicBytes);
+    }
+
+    #[test]
+    fn recognizes_a26_fixed_4k_cartridge_by_reset_vector() {
+        let mut rom = vec![0xEA; 4096];
+        rom[0] = 0xA9;
+        rom[1] = 0x00;
+        rom[2] = 0x85;
+        rom[3] = 0x80;
+        rom[4090..4092].copy_from_slice(&0x1D17u16.to_le_bytes());
+        rom[4092..4094].copy_from_slice(&0xF000u16.to_le_bytes());
+        rom[4094..4096].copy_from_slice(&0xF000u16.to_le_bytes());
+        let result = identify_bytes("Enduro.a26", &rom);
+        assert_eq!(result.format, BinaryFormat::Atari2600Rom);
+        assert_eq!(result.family, BinaryFamily::Atari);
+        assert_eq!(result.architecture, Some(CpuArchitecture::Mos6507));
+        assert_eq!(result.confidence, DetectionConfidence::High);
+    }
+
+    #[test]
+    fn does_not_guess_atari_from_a26_extension_when_reset_vector_is_invalid() {
+        let rom = vec![0xEA; 4096];
+        let result = identify_bytes("invalid.a26", &rom);
+        assert_eq!(result.format, BinaryFormat::Atari2600Rom);
+        assert_eq!(result.method, DetectionMethod::ExtensionOnly);
+        assert_eq!(result.confidence, DetectionConfidence::Low);
     }
 
     #[test]

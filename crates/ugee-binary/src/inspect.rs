@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-const HEADER_SAMPLE_BYTES: usize = 64 * 1024;
+const HEADER_SAMPLE_BYTES: usize = 0x40_FFC0 + 0x40 + 512;
 const HASH_BUFFER_BYTES: usize = 1024 * 1024;
 
 /// Inspeção binária somente de leitura.
@@ -132,6 +132,27 @@ mod tests {
         );
         assert_eq!(report.identification.format, BinaryFormat::Unknown);
         assert_eq!(report.identification.confidence, DetectionConfidence::None);
+
+        fs::remove_file(path).expect("remover arquivo temporário");
+    }
+
+    #[test]
+    fn streams_sha256_across_multiple_hash_buffers() {
+        use sha2::{Digest, Sha256};
+
+        let path = temporary_file("multi-buffer.rom");
+        let payload = (0usize..(2 * 1024 * 1024 + 17))
+            .map(|index| (index.wrapping_mul(31) & 0xFF) as u8)
+            .collect::<Vec<_>>();
+        fs::write(&path, &payload).expect("arquivo temporário");
+
+        let report = BinaryInspector::inspect_file(&path).expect("inspeção");
+        let expected = Sha256::digest(&payload)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        assert_eq!(report.bytes_hashed, payload.len() as u64);
+        assert_eq!(report.sha256, expected);
 
         fs::remove_file(path).expect("remover arquivo temporário");
     }

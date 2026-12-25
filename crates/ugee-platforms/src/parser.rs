@@ -209,6 +209,22 @@ mod tests {
     }
 
     #[test]
+    fn imports_atari2600_rom_folder_extensions_and_stella_cores() {
+        let catalog = parse_platforms_from_str(GPBOX_SYSTEMS).unwrap();
+        let atari = catalog.find_all_by_id("atari2600").next().unwrap();
+
+        assert_eq!(atari.full_name, "Atari 2600");
+        assert_eq!(atari.rom_path_template, r"~\..\roms\atari2600");
+        assert!(atari.accepts_extension(".a26"));
+        assert!(atari.accepts_extension(".A26"));
+        assert_eq!(atari.emulators.len(), 1);
+        assert_eq!(atari.emulators[0].id, "libretro");
+        let cores = atari.emulators[0].cores.iter().map(|core| core.id.as_str()).collect::<Vec<_>>();
+        assert!(cores.contains(&"stella"));
+        assert!(cores.contains(&"stella2014"));
+    }
+
+    #[test]
     fn preserves_multiple_ps2_emulator_choices() {
         let catalog = parse_platforms_from_str(GPBOX_SYSTEMS).unwrap();
         let ps2 = catalog.find_all_by_id("ps2").next().unwrap();

@@ -1,0 +1,10 @@
+[package]
+name = "ugee-recompiler"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ugee-binary = { path = "../ugee-binary" }
+sha2 = "0.10.9"

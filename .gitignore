@@ -29,6 +29,9 @@ settings.normalized.json
 /roms/*
 !/roms/README.md
 !/roms/.gitkeep
+!/roms/atari2600/
+/roms/atari2600/*
+!/roms/atari2600/.gitkeep
 
 # Conteúdo local de assets e documentação
 /assets/

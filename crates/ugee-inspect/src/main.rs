@@ -21,6 +21,10 @@ use ugee_audit::{audit_catalog, AuditOptions};
 use ugee_emulator::EmulatorProfileCatalog;
 use ugee_input::InputProfileCatalog;
 use ugee_binary::BinaryInspector;
+use ugee_recompiler::{
+    analyze_file, inspect_container, recompile_file, AnalysisOptions, ConsoleTarget,
+    HostAbi, RecompileOptions, SnesMapping,
+};
 
 fn main() {
     if let Err(error) = run() {
@@ -52,6 +56,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         "emulators" => run_emulators(args.collect()),
         "input-check" => run_input_check(args.collect()),
         "binary" => run_binary(args.collect()),
+        "container" => run_container(args.collect()),
+        "analyze" => run_binary_analysis(args.collect()),
+        "recompile" => run_recompile(args.collect()),
         other => {
             print_usage();
             Err(invalid_input(format!("comando desconhecido: {other}")))
@@ -1194,6 +1201,123 @@ fn run_input_check(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
+
+fn parse_console_target(value: &str) -> Result<ConsoleTarget, Box<dyn Error>> {
+    match value.to_ascii_lowercase().as_str() {
+        "snes" => Ok(ConsoleTarget::Snes),
+        "psx" | "playstation" => Ok(ConsoleTarget::Psx),
+        "atari2600" | "atari-2600" | "a26" => Ok(ConsoleTarget::Atari2600),
+        _ => Err(invalid_input(format!("alvo inválido '{value}'; use snes, psx ou atari2600"))),
+    }
+}
+
+fn parse_snes_mapping(value: &str) -> Result<SnesMapping, Box<dyn Error>> {
+    match value.to_ascii_lowercase().as_str() {
+        "lorom" | "lo-rom" => Ok(SnesMapping::LoRom),
+        "hirom" | "hi-rom" => Ok(SnesMapping::HiRom),
+        "exhirom" | "ex-hirom" => Ok(SnesMapping::ExHiRom),
+        _ => Err(invalid_input(format!("mapeamento SNES inválido '{value}'"))),
+    }
+}
+
+fn run_container(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
+    let mut iter=args.into_iter();
+    let Some(input)=iter.next() else {return Err(invalid_input("informe o caminho do container CUE, ISO, CHD ou PBP"));};
+    let mut json_output=None;
+    while let Some(arg)=iter.next() {
+        if arg=="--json" { let Some(path)=iter.next() else{return Err(invalid_input("informe o caminho depois de --json"));}; json_output=Some(PathBuf::from(path)); }
+        else {return Err(invalid_input(format!("argumento não reconhecido: {}",arg.to_string_lossy())));}
+    }
+    let report=inspect_container(PathBuf::from(input))?;
+    println!("UGEE — inventário de container");
+    println!("Arquivo: {}",report.source);
+    println!("Tipo: {:?}",report.kind);
+    println!("Tamanho: {} bytes",report.file_size);
+    if let Some(sector)=report.logical_sector_size {println!("Setor lógico: {sector} bytes");}
+    println!("Faixas: {}",report.tracks.len());
+    for track in &report.tracks {println!("  Track {:02}: {} — {} ({})",track.number,track.mode,track.file,if track.file_exists{"presente"}else{"ausente"});}
+    println!("Arquivos ISO: {}",report.files.len());
+    for file in report.files.iter().take(40) {println!("  {}{} — LBA {}, {} bytes",if file.is_directory{"[DIR] "}else{""},file.path,file.extent_lba,file.size_bytes);}
+    for section in &report.sections {println!("  Seção {} — offset 0x{:X}, {} bytes",section.0,section.1,section.2);}
+    for warning in &report.warnings {println!("Aviso: {warning}");}
+    if let Some(path)=json_output {write_json(&path,&report)?;}
+    Ok(())
+}
+
+fn run_binary_analysis(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
+    let mut iter=args.into_iter();
+    let Some(input)=iter.next() else{return Err(invalid_input("informe o caminho da ROM ou executável"));};
+    let mut target=None; let mut json_output=None;
+    let mut options=AnalysisOptions::for_target(ConsoleTarget::Psx);
+    while let Some(arg)=iter.next() {
+        let name=arg.to_string_lossy();
+        match name.as_ref() {
+            "--target"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe snes, psx ou atari2600 depois de --target"));}; let t=parse_console_target(&v.to_string_lossy())?; target=Some(t); options=AnalysisOptions::for_target(t);}
+            "--mapping"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe lorom, hirom ou exhirom"));};options.snes_mapping_override=Some(parse_snes_mapping(&v.to_string_lossy())?);}
+            "--a-width"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe 8 ou 16"));};options.snes_accumulator_8bit=parse_width(&v.to_string_lossy())?==8;}
+            "--x-width"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe 8 ou 16"));};options.snes_index_8bit=parse_width(&v.to_string_lossy())?==8;}
+            "--native-mode"=>options.snes_emulation_mode=false,
+            "--max-code-bytes"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe um limite de bytes"));};options.max_code_bytes=v.to_string_lossy().parse()?;}
+            "--max-instructions"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe um limite de instruções"));};options.max_instructions=v.to_string_lossy().parse()?;}
+            "--json"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe o caminho depois de --json"));};json_output=Some(PathBuf::from(v));}
+            _=>return Err(invalid_input(format!("argumento não reconhecido: {name}"))),
+        }
+    }
+    let target=target.ok_or_else(||invalid_input("informe --target snes, --target psx ou --target atari2600"))?;
+    let report=analyze_file(PathBuf::from(input),&options)?;
+    println!("UGEE — análise binária/recompilação estática");
+    println!("Alvo: {:?}",target);
+    println!("Entrada: 0x{:X}",report.program_image.entry_point);
+    println!("Arquitetura: {}",report.isa.name);
+    println!("Instruções decodificadas: {}",report.instructions.len());
+    println!("Blocos básicos: {}",report.basic_blocks.len());
+    println!("Símbolos: {}",report.symbols.len());
+    println!("Seções: {}",report.program_image.sections.len());
+    if let Some(container)=&report.container {println!("Container: {:?}; arquivos indexados: {}",container.kind,container.files.len());}
+    for warning in &report.warnings {println!("Aviso: {warning}");}
+    if let Some(path)=json_output {write_json(&path,&report)?;}
+    Ok(())
+}
+
+fn parse_width(value:&str)->Result<u8,Box<dyn Error>> {
+    match value {"8"=>Ok(8),"16"=>Ok(16),_=>Err(invalid_input("largura deve ser 8 ou 16"))}
+}
+
+fn run_recompile(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
+    let mut iter=args.into_iter();
+    let Some(input)=iter.next() else{return Err(invalid_input("informe o caminho da ROM ou executável"));};
+    let mut target=None; let mut output=None; let mut json_output=None; let mut abi=HostAbi::WindowsX64;
+    let mut options=AnalysisOptions::for_target(ConsoleTarget::Psx);
+    while let Some(arg)=iter.next() {
+        let name=arg.to_string_lossy();
+        match name.as_ref() {
+            "--target"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe snes, psx ou atari2600"));};let t=parse_console_target(&v.to_string_lossy())?;target=Some(t);options=AnalysisOptions::for_target(t);}
+            "--output"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe o diretório depois de --output"));};output=Some(PathBuf::from(v));}
+            "--abi"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe windows_x64 ou system_v"));};abi=match v.to_string_lossy().to_ascii_lowercase().as_str(){"windows"|"windows_x64"=>HostAbi::WindowsX64,"sysv"|"system_v"=>HostAbi::SystemV,_=>return Err(invalid_input("ABI deve ser windows_x64 ou system_v"))};}
+            "--mapping"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe lorom, hirom ou exhirom"));};options.snes_mapping_override=Some(parse_snes_mapping(&v.to_string_lossy())?);}
+            "--a-width"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe 8 ou 16"));};options.snes_accumulator_8bit=parse_width(&v.to_string_lossy())?==8;}
+            "--x-width"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe 8 ou 16"));};options.snes_index_8bit=parse_width(&v.to_string_lossy())?==8;}
+            "--native-mode"=>options.snes_emulation_mode=false,
+            "--max-code-bytes"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe um limite de bytes"));};options.max_code_bytes=v.to_string_lossy().parse()?;}
+            "--max-instructions"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe um limite de instruções"));};options.max_instructions=v.to_string_lossy().parse()?;}
+            "--json"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe o caminho depois de --json"));};json_output=Some(PathBuf::from(v));}
+            _=>return Err(invalid_input(format!("argumento não reconhecido: {name}"))),
+        }
+    }
+    let target=target.ok_or_else(||invalid_input("informe --target snes, --target psx ou --target atari2600"))?;
+    let output=output.ok_or_else(||invalid_input("informe --output <diretório>"))?;
+    let result=recompile_file(PathBuf::from(input),&RecompileOptions{analysis:options,host_abi:abi,output})?;
+    println!("UGEE — recompilação de blocos nativos");
+    println!("Alvo: {:?}",target);
+    println!("Blocos nativos: {}",result.native_blocks);
+    println!("Blocos no interpretador de referência: {}",result.fallback_blocks);
+    println!("Código gerado: {} bytes",result.native_code_bytes);
+    println!("Diretório: {}",result.output_directory);
+    println!("SHA-256 da origem: {}",result.source_sha256);
+    if let Some(path)=json_output {write_json(&path,&result)?;}
+    Ok(())
+}
+
 fn validate_platform(
     platforms: &PlatformCatalog,
     platform_id: &str,
@@ -1231,6 +1355,9 @@ fn invalid_input(message: impl Into<String>) -> Box<dyn Error> {
 fn print_usage() {
     eprintln!(
         "Uso:\n  ugee-inspect platforms <es_systems.cfg> [--json <saida.json>]\n  ugee-inspect settings <es_settings.cfg> --systems <es_systems.cfg> [--json <saida.json>]\n  ugee-inspect games <gamelist.xml> --platform <id> --systems <es_systems.cfg> [--json <saida.json>]\n  ugee-inspect media <gamelist.xml> --platform <id> --systems <es_systems.cfg> [--base <diretorio>] [--json <saida.json>]
-  ugee-inspect audit <gamelist.xml> --platform <id> [--base <diretorio>] [--skip-game-paths] [--skip-media] [--json <relatorio.json>]\n  ugee-inspect scan <es_systems.cfg> --platform <id> [--platform-key <chave>] --root <diretorio> [--recursive] [--max-depth <n>] [--include-hidden] [--json <saida.json>]\n  ugee-inspect reconcile <gamelist.xml> <scan.json> [--case-sensitive] [--json <saida.json>]\n  ugee-inspect draft <gamelist.xml> <scan.json> --output <gamelist.proposta.xml> [--case-sensitive] [--drop-missing] --json <resumo.json>\n  ugee-inspect apply <gamelist.xml> <proposta.xml> <resumo.json> [--backup <backup.xml>]\n  ugee-inspect plan <es_systems.cfg> <gamelist.xml> --platform <id> [--platform-key <chave>] --rom <caminho> --emulator <id> [--core <id>] [--json <saida.json>]\n  ugee-inspect prepare <plano.json> [--set PLACEHOLDER=VALOR]... [--json <saida.json>]\n  ugee-inspect emulators <perfis-emuladores.json> [--json <saida.json>]\n  ugee-inspect input-check <perfis-controle.json> [--json <saida.json>]\n  ugee-inspect binary <arquivo> [--json <relatorio.json>]"
+  ugee-inspect audit <gamelist.xml> --platform <id> [--base <diretorio>] [--skip-game-paths] [--skip-media] [--json <relatorio.json>]\n  ugee-inspect scan <es_systems.cfg> --platform <id> [--platform-key <chave>] --root <diretorio> [--recursive] [--max-depth <n>] [--include-hidden] [--json <saida.json>]\n  ugee-inspect reconcile <gamelist.xml> <scan.json> [--case-sensitive] [--json <saida.json>]\n  ugee-inspect draft <gamelist.xml> <scan.json> --output <gamelist.proposta.xml> [--case-sensitive] [--drop-missing] --json <resumo.json>\n  ugee-inspect apply <gamelist.xml> <proposta.xml> <resumo.json> [--backup <backup.xml>]\n  ugee-inspect plan <es_systems.cfg> <gamelist.xml> --platform <id> [--platform-key <chave>] --rom <caminho> --emulator <id> [--core <id>] [--json <saida.json>]\n  ugee-inspect prepare <plano.json> [--set PLACEHOLDER=VALOR]... [--json <saida.json>]\n  ugee-inspect emulators <perfis-emuladores.json> [--json <saida.json>]\n  ugee-inspect input-check <perfis-controle.json> [--json <saida.json>]\n  ugee-inspect binary <arquivo> [--json <relatorio.json>]
+  ugee-inspect container <arquivo.cue|arquivo.iso|arquivo.chd|arquivo.pbp> [--json <relatorio.json>]
+  ugee-inspect analyze <arquivo> --target <snes|psx|atari2600> [--mapping <lorom|hirom|exhirom>] [--json <relatorio.json>]
+  ugee-inspect recompile <arquivo> --target <snes|psx> --output <diretorio> [--abi <windows_x64|system_v>] [--json <resumo.json>]"
     );
 }

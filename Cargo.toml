@@ -23,6 +23,7 @@ members = [
     "crates/ugee-emulator",
     "crates/ugee-input",
     "crates/ugee-binary",
+    "crates/ugee-recompiler",
     "crates/ugee-inspect",
 ]
 

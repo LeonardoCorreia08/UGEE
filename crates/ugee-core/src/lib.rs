@@ -63,3 +63,16 @@ pub use ugee_binary::{
     BinaryInspectError, BinaryInspector, CpuArchitecture, DetectionConfidence,
     DetectionEvidence, DetectionMethod, Endianness,
 };
+
+pub use ugee_recompiler::{
+    analyze_bytes, analyze_file, recompile_file, inspect_container, extract_psx_boot_executable,
+    extract_psx_boot_executable_from_bytes, extract_psx_boot_executable_from_cue, inspect_container_bytes, decode_65816, decode_mips_r3000a,
+    build_control_flow, generate_x86_64, optimize_ir, validate_ir, apply_relocations,
+    validate_package_directory,
+    AnalysisOptions, AnalysisReport, AddressSpace, AddressingMode, BasicBlock, ConsoleTarget,
+    ContainerKind, ContainerReport, Decode65816Config, DecodedInstruction, ExecutableSection,
+    FallbackBlock, HostAbi, Isa, IsaDescriptor, IrFunction, IrOp, IrType, IrValue, LinkReport, MemoryMap,
+    MemoryRegion, NativeCode, OptimizationStats, PackagedBlock, PackageManifest, PackageValidationReport, ProgramImage,
+    PsxExeHeader, RecompileOptions, RecompileSummary, RecompilerError, Relocation, RelocationKind,
+    SnesHeader, SnesMapping, Symbol,
+};
