@@ -5,6 +5,7 @@ title UGEE - Desktop
 
 set "UGEE_ROOT=%~dp0"
 set "DESKTOP_DIR=%UGEE_ROOT%desktop"
+set "UGEE_ROOT_DIR=%UGEE_ROOT%"
 
 echo.
 echo  ========================================

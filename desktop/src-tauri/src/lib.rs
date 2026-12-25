@@ -1,9 +1,11 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
+    env,
     fs,
     path::{Path, PathBuf},
 };
+use tauri::Manager;
 use ugee_core::{CorePaths, GameCatalog, GameQuery, UgeeCore};
 
 #[derive(Debug, Serialize)]
@@ -16,6 +18,25 @@ struct AppInfo {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct InstallationInfo {
+    root_directory: Option<String>,
+    config_directory: Option<String>,
+    systems_path: Option<String>,
+    settings_path: Option<String>,
+    roms_directory: Option<String>,
+    source: String,
+    config_files_found: bool,
+    roms_directory_exists: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredInstallationSettings {
+    root_directory: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct PlatformSummary {
     stable_key: String,
     id: String,
@@ -24,6 +45,7 @@ struct PlatformSummary {
     hardware: Option<String>,
     group: Option<String>,
     rom_path_template: String,
+    gamelist_path: Option<String>,
     accepted_extensions: Vec<String>,
     emulator_count: usize,
     core_count: usize,
@@ -117,6 +139,268 @@ struct GameDetailsSummary {
     image_data_url: Option<String>,
 }
 
+fn is_named_config_directory(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("config"))
+}
+
+fn normalize_root_directory(path: &Path) -> PathBuf {
+    if is_named_config_directory(path) {
+        return path.parent().unwrap_or(path).to_path_buf();
+    }
+    path.to_path_buf()
+}
+
+fn has_configuration_files(root: &Path) -> bool {
+    let nested_config = root.join("config");
+    (nested_config.join("es_systems.cfg").is_file()
+        && nested_config.join("es_settings.cfg").is_file())
+        || (root.join("es_systems.cfg").is_file()
+            && root.join("es_settings.cfg").is_file())
+}
+
+fn find_root_from_ancestor(start: &Path) -> Option<PathBuf> {
+    start.ancestors().find_map(|candidate| {
+        if has_configuration_files(candidate) {
+            Some(candidate.to_path_buf())
+        } else {
+            None
+        }
+    })
+}
+
+fn app_settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| format!("Não foi possível localizar a pasta de configuração do UGEE: {error}"))?;
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("Não foi possível criar a pasta de configuração do UGEE: {error}"))?;
+    Ok(directory.join("installation.json"))
+}
+
+fn read_saved_root(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
+    let file = app_settings_file(app)?;
+    if !file.is_file() {
+        return Ok(None);
+    }
+
+    let content = fs::read_to_string(&file)
+        .map_err(|error| format!("Não foi possível ler {}: {error}", file.display()))?;
+    let settings: StoredInstallationSettings = serde_json::from_str(&content)
+        .map_err(|error| format!("A configuração salva do UGEE é inválida: {error}"))?;
+    let path = PathBuf::from(settings.root_directory);
+    if path.is_dir() {
+        Ok(Some(normalize_root_directory(&path)))
+    } else {
+        Ok(None)
+    }
+}
+
+fn detect_installation_root(app: &tauri::AppHandle) -> Result<(Option<PathBuf>, String), String> {
+    if let Some(saved) = read_saved_root(app)? {
+        return Ok((Some(saved), "PREFERÊNCIA SALVA".to_owned()));
+    }
+
+    if let Some(value) = env::var_os("UGEE_ROOT_DIR") {
+        let path = PathBuf::from(value);
+        if path.is_dir() {
+            return Ok((Some(normalize_root_directory(&path)), "INICIALIZADOR UGEE".to_owned()));
+        }
+    }
+
+    if let Ok(executable) = env::current_exe() {
+        if let Some(root) = find_root_from_ancestor(&executable) {
+            return Ok((Some(root), "DETECTADO AUTOMATICAMENTE".to_owned()));
+        }
+    }
+
+    if let Ok(current) = env::current_dir() {
+        if let Some(root) = find_root_from_ancestor(&current) {
+            return Ok((Some(root), "DETECTADO AUTOMATICAMENTE".to_owned()));
+        }
+    }
+
+    Ok((None, "PASTA NÃO CONFIGURADA".to_owned()))
+}
+
+fn installation_info(root: Option<PathBuf>, source: String) -> InstallationInfo {
+    let Some(root) = root else {
+        return InstallationInfo {
+            root_directory: None,
+            config_directory: None,
+            systems_path: None,
+            settings_path: None,
+            roms_directory: None,
+            source,
+            config_files_found: false,
+            roms_directory_exists: false,
+        };
+    };
+
+    let nested_config = root.join("config");
+    let config_directory = if nested_config.is_dir()
+        || !root.join("es_systems.cfg").is_file()
+    {
+        nested_config
+    } else {
+        root.clone()
+    };
+
+    let systems = config_directory.join("es_systems.cfg");
+    let settings = config_directory.join("es_settings.cfg");
+    let roms = root.join("roms");
+    let config_files_found = systems.is_file() && settings.is_file();
+
+    InstallationInfo {
+        root_directory: Some(root.to_string_lossy().into_owned()),
+        config_directory: Some(config_directory.to_string_lossy().into_owned()),
+        systems_path: systems.is_file().then(|| systems.to_string_lossy().into_owned()),
+        settings_path: settings.is_file().then(|| settings.to_string_lossy().into_owned()),
+        roms_directory_exists: roms.is_dir(),
+        roms_directory: Some(roms.to_string_lossy().into_owned()),
+        source,
+        config_files_found,
+    }
+}
+
+fn root_from_systems_path(systems_path: &str) -> Option<PathBuf> {
+    let config_directory = Path::new(systems_path).parent()?;
+    if is_named_config_directory(config_directory) {
+        config_directory.parent().map(Path::to_path_buf)
+    } else {
+        Some(config_directory.to_path_buf())
+    }
+}
+
+fn normalize_match_text(value: &str) -> String {
+    value
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn last_template_directory(template: &str) -> Option<String> {
+    template
+        .split(|character| character == '/' || character == '\\')
+        .filter(|segment| !segment.trim().is_empty() && *segment != "." && *segment != "..")
+        .filter(|segment| !segment.contains('%') && !segment.contains('$'))
+        .last()
+        .map(normalize_match_text)
+        .filter(|segment| !segment.is_empty())
+}
+
+fn platform_directory_score(platform: &ugee_core::Platform, directory_name: &str) -> i32 {
+    let directory = normalize_match_text(directory_name);
+    let id = normalize_match_text(&platform.id);
+    let name = normalize_match_text(&platform.full_name);
+    let stable_key = normalize_match_text(&platform.stable_key());
+    let template_directory = last_template_directory(&platform.rom_path_template);
+
+    if template_directory.as_deref() == Some(directory.as_str()) {
+        return 160;
+    }
+    if directory == id {
+        return 150;
+    }
+    if directory == stable_key {
+        return 145;
+    }
+    if directory == name {
+        return 140;
+    }
+
+    let contains_id_token = directory_name
+        .split(|character: char| !character.is_alphanumeric())
+        .any(|token| !token.is_empty() && normalize_match_text(token) == id);
+    if contains_id_token {
+        return 130;
+    }
+
+    if let Some(template) = template_directory {
+        let contains_template_token = directory_name
+            .split(|character: char| !character.is_alphanumeric())
+            .any(|token| !token.is_empty() && normalize_match_text(token) == template);
+        if contains_template_token {
+            return 120;
+        }
+    }
+
+    0
+}
+
+fn find_platform_gamelist(
+    platform: &ugee_core::Platform,
+    roms_directory: &Path,
+) -> Option<String> {
+    let entries = fs::read_dir(roms_directory).ok()?;
+    let mut candidates: Vec<(i32, PathBuf)> = Vec::new();
+
+    for entry in entries.flatten() {
+        let directory_path = entry.path();
+        if !directory_path.is_dir() {
+            continue;
+        }
+        let gamelist = directory_path.join("gamelist.xml");
+        if !gamelist.is_file() {
+            continue;
+        }
+
+        let directory_name = entry.file_name().to_string_lossy().into_owned();
+        let score = platform_directory_score(platform, &directory_name);
+        if score > 0 {
+            candidates.push((score, gamelist));
+        }
+    }
+
+    candidates.sort_by(|left, right| {
+        right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1))
+    });
+
+    candidates
+        .into_iter()
+        .next()
+        .map(|(_, path)| path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn get_installation_info(app: tauri::AppHandle) -> Result<InstallationInfo, String> {
+    let (root, source) = detect_installation_root(&app)?;
+    Ok(installation_info(root, source))
+}
+
+#[tauri::command]
+fn save_installation_root(
+    app: tauri::AppHandle,
+    root_directory: String,
+) -> Result<InstallationInfo, String> {
+    let entered_value = root_directory.trim().trim_matches('"').trim_matches('\'');
+    let entered_path = PathBuf::from(entered_value);
+    if !entered_path.is_dir() {
+        return Err(format!(
+            "A pasta informada não existe ou não é um diretório: {}",
+            entered_path.display()
+        ));
+    }
+
+    let root = normalize_root_directory(&entered_path)
+        .canonicalize()
+        .map_err(|error| format!("Não foi possível validar a pasta informada: {error}"))?;
+
+    let settings = StoredInstallationSettings {
+        root_directory: root.to_string_lossy().into_owned(),
+    };
+    let file = app_settings_file(&app)?;
+    let json = serde_json::to_string_pretty(&settings)
+        .map_err(|error| format!("Não foi possível preparar a configuração: {error}"))?;
+    fs::write(&file, json)
+        .map_err(|error| format!("Não foi possível salvar a configuração em {}: {error}", file.display()))?;
+
+    Ok(installation_info(Some(root), "PREFERÊNCIA SALVA".to_owned()))
+}
+
 fn open_core(systems_path: String, settings_path: String) -> Result<UgeeCore, String> {
     UgeeCore::open(CorePaths::new(systems_path, settings_path))
         .map_err(|error| error.to_string())
@@ -173,6 +457,8 @@ fn load_platform_catalog(
     systems_path: String,
     settings_path: String,
 ) -> Result<CatalogSummary, String> {
+    let root_directory = root_from_systems_path(&systems_path);
+    let roms_directory = root_directory.map(|root| root.join("roms"));
     let core = open_core(systems_path, settings_path)?;
     let overview = core.overview();
     let platform_catalog = core.platforms();
@@ -188,6 +474,9 @@ fn load_platform_catalog(
             hardware: platform.hardware.clone(),
             group: platform.group.clone(),
             rom_path_template: platform.rom_path_template.clone(),
+            gamelist_path: roms_directory
+                .as_deref()
+                .and_then(|roms| find_platform_gamelist(platform, roms)),
             accepted_extensions: platform.accepted_extensions.clone(),
             emulator_count: platform.emulators.len(),
             core_count: platform.emulators.iter().map(|emulator| emulator.cores.len()).sum(),
@@ -366,12 +655,99 @@ fn load_game_details(
     })
 }
 
+#[cfg(test)]
+mod installation_discovery_tests {
+    use super::*;
+
+    fn sample_platform() -> ugee_core::Platform {
+        ugee_core::Platform {
+            id: "psx".to_owned(),
+            full_name: "Sony Playstation 1".to_owned(),
+            manufacturer: Some("Sony".to_owned()),
+            release: None,
+            hardware: Some("console".to_owned()),
+            rom_path_template: r"~\..\roms\psx".to_owned(),
+            accepted_extensions: vec![".pbp".to_owned(), ".chd".to_owned()],
+            launch_command_template: String::new(),
+            emulators: Vec::new(),
+            platform_aliases: Vec::new(),
+            theme_id: "psx".to_owned(),
+            group: Some("console".to_owned()),
+        }
+    }
+
+    #[test]
+    fn finds_configuration_files_inside_root_config_directory() {
+        let root = env::temp_dir().join(format!(
+            "ugee-config-discovery-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let config = root.join("config");
+        fs::create_dir_all(&config).unwrap();
+        fs::write(config.join("es_systems.cfg"), "<systemList/>").unwrap();
+        fs::write(config.join("es_settings.cfg"), "<config/>").unwrap();
+        fs::create_dir_all(root.join("roms")).unwrap();
+
+        let info = installation_info(Some(root.clone()), "TESTE".to_owned());
+        assert!(info.config_files_found);
+        let expected_systems = config.join("es_systems.cfg").to_string_lossy().into_owned();
+        assert_eq!(info.systems_path.as_deref(), Some(expected_systems.as_str()));
+        assert!(info.roms_directory_exists);
+        assert_eq!(normalize_root_directory(&config), root);
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn recognizes_user_friendly_folder_containing_platform_id() {
+        let platform = sample_platform();
+        assert!(platform_directory_score(&platform, "playstation psx") > 0);
+    }
+
+    #[test]
+    fn prefers_exact_rom_template_folder() {
+        let platform = sample_platform();
+        assert!(
+            platform_directory_score(&platform, "psx")
+                > platform_directory_score(&platform, "playstation psx")
+        );
+    }
+
+    #[test]
+    fn discovers_gamelist_inside_platform_folder() {
+        let root = env::temp_dir().join(format!(
+            "ugee-discovery-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let platform_dir = root.join("playstation psx");
+        fs::create_dir_all(&platform_dir).unwrap();
+        let gamelist = platform_dir.join("gamelist.xml");
+        fs::write(&gamelist, "<gameList/>").unwrap();
+
+        let found = find_platform_gamelist(&sample_platform(), &root);
+        let expected = gamelist.to_string_lossy().into_owned();
+        assert_eq!(found.as_deref(), Some(expected.as_str()));
+
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             app_info,
+            get_installation_info,
+            save_installation_root,
             load_platform_catalog,
             load_platform_games,
             load_game_details

@@ -8,6 +8,17 @@ interface AppInfo {
   engine: string;
 }
 
+interface InstallationInfo {
+  rootDirectory: string | null;
+  configDirectory: string | null;
+  systemsPath: string | null;
+  settingsPath: string | null;
+  romsDirectory: string | null;
+  source: string;
+  configFilesFound: boolean;
+  romsDirectoryExists: boolean;
+}
+
 interface PlatformSummary {
   stableKey: string;
   id: string;
@@ -16,6 +27,7 @@ interface PlatformSummary {
   hardware: string | null;
   group: string | null;
   romPathTemplate: string;
+  gamelistPath: string | null;
   acceptedExtensions: string[];
   emulatorCount: number;
   coreCount: number;
@@ -98,6 +110,8 @@ interface GameDetailsSummary {
 }
 
 interface DesktopState {
+  rootDirectory: string | null;
+  romsDirectory: string | null;
   systemsPath: string | null;
   settingsPath: string | null;
   catalog: CatalogSummary | null;
@@ -113,6 +127,8 @@ interface DesktopState {
 }
 
 const state: DesktopState = {
+  rootDirectory: null,
+  romsDirectory: null,
   systemsPath: null,
   settingsPath: null,
   catalog: null,
@@ -137,6 +153,9 @@ function element<T extends HTMLElement>(id: string): T {
 
 const systemsPathLabel = element<HTMLSpanElement>("systems-path");
 const settingsPathLabel = element<HTMLSpanElement>("settings-path");
+const rootDirectoryInput = element<HTMLInputElement>("root-directory-input");
+const installationSource = element<HTMLSpanElement>("installation-source");
+const installationPathHint = element<HTMLParagraphElement>("installation-path-hint");
 const loadButton = element<HTMLButtonElement>("load-catalog");
 const feedback = element<HTMLParagraphElement>("setup-feedback");
 const platformList = element<HTMLDivElement>("platform-list");
@@ -171,6 +190,77 @@ function displayPath(path: string | null): string {
   if (!path) return "Nenhum arquivo selecionado";
   const maxLength = 58;
   return path.length > maxLength ? `…${path.slice(-maxLength + 1)}` : path;
+}
+
+function applyInstallationInfo(info: InstallationInfo): void {
+  state.rootDirectory = info.rootDirectory;
+  state.romsDirectory = info.romsDirectory;
+
+  rootDirectoryInput.value = info.rootDirectory ?? "";
+  installationSource.textContent = info.source;
+
+  state.systemsPath = info.systemsPath;
+  state.settingsPath = info.settingsPath;
+  systemsPathLabel.textContent = displayPath(info.systemsPath);
+  settingsPathLabel.textContent = displayPath(info.settingsPath);
+
+  if (info.configFilesFound) {
+    installationPathHint.textContent =
+      `Configurações encontradas em ${info.configDirectory}. Biblioteca de ROMs: ${info.romsDirectory ?? "não definida"}.`;
+    setFeedback("Configuração encontrada automaticamente. O catálogo será carregado sem seleção manual.");
+  } else if (info.rootDirectory) {
+    installationPathHint.textContent =
+      `Pasta raiz definida: ${info.rootDirectory}. Esperados config\\es_systems.cfg, config\\es_settings.cfg e roms\\[plataforma]\\gamelist.xml.`;
+    setFeedback("A pasta raiz foi localizada, mas os dois arquivos CFG não foram encontrados em config.");
+  } else {
+    installationPathHint.textContent =
+      "Informe a pasta raiz que contém as pastas config e roms. O caminho será salvo para as próximas inicializações.";
+    setFeedback("Pasta de instalação não localizada automaticamente. Informe a pasta raiz uma única vez.");
+  }
+
+  updateLoadButton();
+}
+
+async function saveRootDirectory(): Promise<void> {
+  const rootDirectory = rootDirectoryInput.value.trim();
+  if (!rootDirectory) {
+    setFeedback("Informe a pasta raiz do UGEE.", true);
+    return;
+  }
+
+  try {
+    installationSource.textContent = "SALVANDO...";
+    const info = await invoke<InstallationInfo>("save_installation_root", {
+      rootDirectory
+    });
+    applyInstallationInfo(info);
+    showToast("Pasta raiz salva nas configurações do UGEE.");
+
+    if (info.configFilesFound && info.systemsPath && info.settingsPath) {
+      await loadCatalog();
+    } else {
+      showToast("Pasta salva, mas os arquivos CFG não foram encontrados em config.", true);
+    }
+  } catch (error) {
+    installationSource.textContent = "ERRO AO SALVAR";
+    setFeedback(`Não foi possível salvar a pasta raiz: ${String(error)}`, true);
+    showToast("Falha ao salvar a pasta de instalação.", true);
+  }
+}
+
+async function browseRootDirectory(): Promise<void> {
+  try {
+    const selected = await open({
+      multiple: false,
+      directory: true,
+      title: "Selecione a pasta raiz do UGEE"
+    });
+    if (typeof selected === "string") {
+      rootDirectoryInput.value = selected;
+    }
+  } catch (error) {
+    showToast(`Não foi possível abrir o seletor de pastas: ${String(error)}`, true);
+  }
 }
 
 function selectedPlatform(): PlatformSummary | null {
@@ -242,7 +332,10 @@ function selectPlatform(platform: PlatformSummary): void {
   renderGameLibraryState();
 
   if (state.gamelistPath) {
+    statusMessage("Gamelist encontrada na pasta roms. Carregando biblioteca...");
     void loadPlatformGames(state.gamelistPath, 1);
+  } else {
+    statusMessage("Não encontrei gamelist.xml para esta plataforma em roms. Selecione o XML manualmente ou confira o nome da pasta.");
   }
 }
 
@@ -350,8 +443,14 @@ function renderPlatformList(): void {
 function renderCatalog(catalog: CatalogSummary): void {
   state.catalog = catalog;
   state.selectedPlatformKey = catalog.platforms[0]?.stableKey ?? null;
-  state.gamelistsByPlatform = {};
-  state.gamelistPath = null;
+  state.gamelistsByPlatform = Object.fromEntries(
+    catalog.platforms
+      .filter((platform) => Boolean(platform.gamelistPath))
+      .map((platform) => [platform.stableKey, platform.gamelistPath as string])
+  );
+  state.gamelistPath = state.selectedPlatformKey
+    ? state.gamelistsByPlatform[state.selectedPlatformKey] ?? null
+    : null;
   state.gamePage = null;
   state.selectedGameIndex = null;
   state.gamesRequestId += 1;
@@ -371,6 +470,13 @@ function renderCatalog(catalog: CatalogSummary): void {
   renderPlatformList();
   renderSelectedPlatform(selectedPlatform());
   renderGameLibraryState();
+
+  if (state.gamelistPath) {
+    statusMessage("Gamelist encontrada automaticamente na pasta roms. Carregando biblioteca...");
+    void loadPlatformGames(state.gamelistPath, 1);
+  } else {
+    statusMessage("Nenhuma gamelist correspondente foi encontrada em roms\\[pasta da plataforma]\\gamelist.xml. A seleção manual continua disponível.");
+  }
 }
 
 async function loadCatalog(): Promise<void> {
@@ -419,8 +525,9 @@ function renderGameLibraryState(message?: string): void {
       gamelistPathLabel.textContent = displayPath(state.gamelistPath);
       status.textContent = state.gamesBusy ? "CARREGANDO" : "GAMELIST VINCULADA";
     } else {
-      gamelistPathLabel.textContent = "Nenhum gamelist.xml selecionado para esta plataforma.";
-      status.textContent = "AGUARDANDO GAMELIST";
+      gamelistPathLabel.textContent =
+        `Não encontrada em roms\\[plataforma]\\gamelist.xml${state.romsDirectory ? ` · ${displayPath(state.romsDirectory)}` : ""}`;
+      status.textContent = "GAMELIST NÃO ENCONTRADA";
     }
 
     if (message) {
@@ -430,7 +537,7 @@ function renderGameLibraryState(message?: string): void {
       renderEmptyGameList(
         state.gamelistPath
           ? "Carregue a gamelist para visualizar os jogos."
-          : "Selecione o arquivo gamelist.xml desta plataforma."
+          : "Não foi encontrada uma gamelist automática. Confira roms\\[pasta da plataforma] ou selecione o XML manualmente."
       );
       clearGameDetails("Os metadados e as mídias aparecerão aqui.");
     }
@@ -763,6 +870,11 @@ function configureNavigation(): void {
 async function initialize(): Promise<void> {
   element("choose-systems").addEventListener("click", () => void chooseConfigFile("systems"));
   element("choose-settings").addEventListener("click", () => void chooseConfigFile("settings"));
+  element("browse-root-directory").addEventListener("click", () => void browseRootDirectory());
+  element("save-root-directory").addEventListener("click", () => void saveRootDirectory());
+  rootDirectoryInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") void saveRootDirectory();
+  });
   loadButton.addEventListener("click", () => void loadCatalog());
   chooseGamelistButton.addEventListener("click", () => void chooseGamelist());
   searchGamesButton.addEventListener("click", () => {
@@ -801,6 +913,22 @@ async function initialize(): Promise<void> {
     element("footer-version").textContent = info.version;
   } catch {
     element("app-version").textContent = "CORE OFFLINE";
+  }
+
+  try {
+    const installation = await invoke<InstallationInfo>("get_installation_info");
+    applyInstallationInfo(installation);
+    if (
+      installation.configFilesFound &&
+      installation.systemsPath &&
+      installation.settingsPath
+    ) {
+      setFeedback("Arquivos es_systems.cfg e es_settings.cfg encontrados. Importando automaticamente...");
+      await loadCatalog();
+    }
+  } catch (error) {
+    setFeedback(`Não foi possível detectar a instalação automaticamente: ${String(error)}`, true);
+    installationSource.textContent = "FALHA NA DETECÇÃO";
   }
 
   updateLoadButton();

@@ -1131,3 +1131,65 @@ button { font: inherit; }
   color: #c4a19b;
   font: 8px var(--mono);
 }
+
+
+/* Configuração persistente da raiz da instalação */
+.installation-root-control {
+  margin: 0 0 15px;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.075);
+  background: rgba(12,13,16,.28);
+}
+
+.installation-root-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.installation-root-heading label {
+  color: #c4a19b;
+  font: 8px var(--mono);
+  letter-spacing: .13em;
+}
+
+.installation-root-heading span,
+.installation-root-hint {
+  color: #777982;
+  font: 8px/1.5 var(--mono);
+}
+
+.installation-root-inputs {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto auto;
+  gap: 8px;
+}
+
+.installation-root-inputs input {
+  min-width: 0;
+  border: 1px solid rgba(255,255,255,.12);
+  outline: none;
+  color: #e8e3df;
+  background: rgba(255,255,255,.035);
+  padding: 9px 10px;
+  font: 9px var(--mono);
+}
+
+.installation-root-inputs input:focus {
+  border-color: rgba(238,116,98,.6);
+}
+
+.installation-root-hint {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 1220px) {
+  .installation-root-inputs {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .installation-root-inputs input {
+    grid-column: 1 / -1;
+  }
+}

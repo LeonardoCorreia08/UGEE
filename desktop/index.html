@@ -90,9 +90,31 @@
             </div>
 
             <p class="setup-description">
-              Selecione os dois arquivos de configuração da instalação que deseja importar.
-              Nenhum caminho é presumido pelo UGEE.
+              O UGEE procura automaticamente os arquivos em <code>config\es_systems.cfg</code>
+              e <code>config\es_settings.cfg</code>, dentro da pasta raiz configurada.
+              A seleção manual fica disponível como alternativa.
             </p>
+
+            <div class="installation-root-control">
+              <div class="installation-root-heading">
+                <label for="root-directory-input">PASTA RAIZ DO UGEE</label>
+                <span id="installation-source">LOCALIZANDO INSTALAÇÃO...</span>
+              </div>
+              <div class="installation-root-inputs">
+                <input
+                  id="root-directory-input"
+                  type="text"
+                  spellcheck="false"
+                  placeholder="D:\Github\UGEE"
+                  aria-label="Pasta raiz que contém config e roms"
+                />
+                <button class="secondary-button" id="browse-root-directory" type="button">Procurar pasta</button>
+                <button class="secondary-button" id="save-root-directory" type="button">Salvar destino</button>
+              </div>
+              <p class="installation-root-hint" id="installation-path-hint">
+                Estrutura esperada: config\es_systems.cfg, config\es_settings.cfg e roms\[plataforma]\gamelist.xml
+              </p>
+            </div>
 
             <div class="file-selectors">
               <div class="file-selector">
@@ -152,12 +174,12 @@
             </div>
 
             <p class="game-library-note">
-              Selecione o XML de dados da plataforma com raiz <code>&lt;gameList&gt;</code>.
-              Arquivos de tema com raiz <code>&lt;theme&gt;</code> não são listas de jogos.
+O UGEE procura automaticamente <code>roms\[pasta da plataforma]\gamelist.xml</code>.
+              A seleção manual continua disponível. O XML precisa ter raiz <code>&lt;gameList&gt;</code>.
             </p>
 
             <p class="game-library-feedback" id="game-library-feedback" role="status" aria-live="polite">
-              A lista de jogos será consultada pelo núcleo Rust. Selecione uma plataforma e indique seu arquivo gamelist.xml.
+              Ao importar as configurações, o núcleo Rust localizará as gamelists nas pastas de ROMs correspondentes.
             </p>
 
             <div class="game-browser">

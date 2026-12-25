@@ -1,8 +1,8 @@
-# UGEE Desktop — Etapas 21 e 22
+# UGEE Desktop — Etapas 21 a 23
 
-Aplicação desktop em Tauri 2, Vite e TypeScript puro. A interface não substitui
-o núcleo: os comandos Tauri abrem `UgeeCore` e delegam importação, consulta e
-resolução de mídia aos crates Rust existentes.
+Aplicativo desktop em Tauri 2, Vite e TypeScript. A interface é apenas a camada
+de apresentação; importação, consulta, paginação e resolução de mídia continuam
+delegadas ao núcleo Rust existente.
 
 ## Requisitos no Windows
 
@@ -12,69 +12,111 @@ resolução de mídia aos crates Rust existentes.
 - Node.js compatível com Vite 8 (20.19+ ou 22.12+);
 - npm.
 
-O plugin oficial de diálogo do Tauri 2 requer Rust 1.94 ou superior.
+## Estrutura esperada da instalação
 
-## Iniciar pela raiz do UGEE
+Coloque os arquivos de configuração e a biblioteca dentro da pasta raiz do UGEE:
 
-O arquivo `UGEE.bat` fica na raiz do repositório. Dê dois cliques nele para
-iniciar o modo de desenvolvimento. Ele usa `npm.cmd`, evitando o bloqueio do
-`npm.ps1` pela política de execução do PowerShell, e executa:
-
-```powershell
-cd D:\Github\UGEE\desktop
-npm.cmd run tauri dev -- --no-watch
+```text
+UGEE/
+├── UGEE.bat
+├── config/
+│   ├── es_systems.cfg
+│   └── es_settings.cfg
+├── roms/
+│   ├── playstation psx/
+│   │   ├── gamelist.xml
+│   │   └── media/
+│   ├── nintendo nes/
+│   │   └── gamelist.xml
+│   └── ...
+├── crates/
+└── desktop/
 ```
 
-O `--no-watch` desativa o observador de arquivos do Tauri. O Vite ignora
-`desktop/src-tauri/**` para não tentar observar os executáveis que o Cargo
-gera em `target`.
+O nome da pasta da plataforma deve identificar o sistema. O UGEE reconhece:
+- o ID do sistema (ex.: `psx`);
+- o último segmento do caminho ROM configurado em `es_systems.cfg`;
+- pastas descritivas que contenham o ID como token (ex.: `playstation psx`);
+- o nome completo da plataforma quando ele for igual ao nome da pasta.
 
-## Comportamento de rolagem
+O `gamelist.xml` precisa estar diretamente dentro da pasta da plataforma. As
+pastas `media`, imagens e vídeos podem permanecer ao lado da gamelist, com os
+caminhos relativos definidos no XML.
 
-A janela do desktop ocupa a altura disponível do aplicativo. O cabeçalho permanece
-fixo; a coluna principal à esquerda rola de forma independente, enquanto o trilho
-de plataformas permanece limitado à altura da janela e sua lista interna possui
-rolagem própria. A página inteira não cresce com a quantidade de plataformas.
+## Detecção automática
 
-## Etapa 21 — catálogo de plataformas
+Ao iniciar, o UGEE procura a raiz da instalação nesta ordem:
 
-1. Selecionar `es_systems.cfg` pelo diálogo nativo;
-2. Selecionar `es_settings.cfg` pelo diálogo nativo;
-3. Acionar **Carregar catálogo**;
-4. O frontend chama `load_platform_catalog`;
-5. O backend Rust abre `UgeeCore` e retorna o catálogo real;
-6. A interface mostra as plataformas e permite selecioná-las.
+1. Pasta salva nas Configurações do aplicativo;
+2. Variável `UGEE_ROOT_DIR`, definida pelo `UGEE.bat`;
+3. Pastas ancestrais do executável e do diretório de trabalho.
+
+Na raiz detectada, procura automaticamente:
+- `config/es_systems.cfg`;
+- `config/es_settings.cfg`;
+- `roms/`.
+
+Quando os dois arquivos CFG são encontrados, o catálogo é carregado
+automaticamente. Não é necessário selecioná-los a cada inicialização.
+
+Se a instalação estiver em outro lugar, informe a pasta raiz em **Configurações
+→ Pasta raiz do UGEE** e clique em **Salvar destino**. O caminho é persistido na
+área de configuração do usuário do Windows, não no repositório nem nos arquivos
+originais do EmulationStation.
+
+A seleção manual dos dois CFG permanece disponível apenas como alternativa.
+
+## Descoberta automática de gamelists
+
+Após carregar `es_systems.cfg`, cada plataforma é associada automaticamente a
+um arquivo:
+
+```text
+roms/<pasta-da-plataforma>/gamelist.xml
+```
+
+A correspondência usa, nesta ordem, o último segmento do caminho ROM configurado,
+o ID do sistema, a chave estável, o nome completo e um token de ID no nome da
+pasta. Isso permite, por exemplo, `roms/playstation psx/gamelist.xml` para a
+plataforma `psx`, sem alterar `es_systems.cfg`.
+
+Ao selecionar uma plataforma, a gamelist encontrada é aberta e consultada pelo
+núcleo Rust. Se não houver correspondência, a seleção manual continua disponível.
+O caminho manual substitui a descoberta apenas durante a sessão atual; a
+estrutura `roms/` é sempre pesquisada novamente na próxima inicialização.
 
 ## Etapa 22 — biblioteca de jogos
 
-1. Selecione uma plataforma no painel lateral;
-2. Acione **Selecionar gamelist.xml**;
-3. Escolha o XML de dados correspondente àquela plataforma;
-4. A lista de jogos aparece à esquerda;
-5. Ao selecionar um jogo, os metadados e as referências de mídia são exibidos à direita;
-6. A pesquisa textual e a paginação são executadas no núcleo Rust.
+- Lista de jogos à esquerda e detalhes à direita;
+- Pesquisa textual e paginação executadas em Rust;
+- Metadados lidos da gamelist;
+- Resolução das referências de mídia por `ugee-media`;
+- Prévia de imagens locais PNG, JPG/JPEG, WebP, GIF ou BMP, com limite de 12 MiB;
+- Referências de vídeos são listadas, mas sua reprodução será implementada em etapa própria.
 
-Cada plataforma mantém o caminho do próprio XML enquanto o aplicativo estiver
-aberto. O caminho não é inferido a partir do template de ROMs e ainda não é
-persistido entre execuções.
+Arquivos de tema com raiz `<theme>` não são listas de jogos. O XML deve ter raiz
+`<gameList>` e entradas `<game>` e, opcionalmente, `<folder>`.
 
-### Arquivo XML esperado
+## Rolagem da interface
 
-O importador de jogos espera um arquivo de dados com raiz XML `<gameList>` e
-entradas `<game>` e, opcionalmente, `<folder>`. Arquivos de tema do
-EmulationStation, normalmente com raiz `<theme>` e nomes como
-`Gamelist-basiclist.xml`, **não** são bases de jogos e não devem ser selecionados.
+A janela tem altura limitada ao viewport. O cabeçalho permanece fixo, a coluna
+principal rola de forma independente e a lista lateral de plataformas possui
+rolagem própria. A quantidade de plataformas não aumenta a altura da janela.
 
-### Mídia
+## Iniciar pela raiz
 
-O backend usa `ugee-media` para resolver as referências relativas à pasta que
-contém o `gamelist.xml`, respeitando caminhos absolutos e `~/`. A prévia lê
-apenas arquivos locais existentes com extensão PNG, JPG/JPEG, WebP, GIF ou BMP,
-limitados a 12 MiB por imagem. As referências de vídeo e demais mídias são
-listadas como estado de disponibilidade; a reprodução de vídeo ainda não faz
-parte desta etapa.
+Dê dois cliques em `UGEE.bat`. O inicializador define `UGEE_ROOT_DIR`, verifica
+Node.js/npm/Cargo e executa:
 
-## Construir
+```powershell
+cd desktop
+npm.cmd run tauri dev -- --no-watch
+```
+
+O Vite ignora `desktop/src-tauri/**` para não observar os artefatos criados pelo
+Cargo no Windows.
+
+## Construir e testar
 
 Na pasta `desktop`:
 
@@ -84,21 +126,13 @@ npm.cmd run build
 npm.cmd run tauri dev -- --no-watch
 ```
 
-A validação do frontend é feita por:
-
-```powershell
-npm.cmd run build
-```
-
-A compilação completa do backend Tauri deve ser executada no Windows do projeto,
-pois depende do toolchain MSVC, WebView2 e das bibliotecas do sistema.
+A compilação do frontend é validada por `npm.cmd run build`. A compilação Rust
+completa deve ser confirmada no Windows com o toolchain MSVC e WebView2.
 
 ## Limites desta etapa
 
-- Nenhum caminho de ROM ou gamelist é presumido;
-- Nenhum conteúdo de ROM é alterado;
-- Gamelists são abertas somente para leitura;
+- Configurações e gamelists são lidas; os arquivos originais não são alterados;
+- Nenhum caminho de ROM é inventado ou escrito no catálogo;
+- Nenhuma ROM é modificada;
 - Nenhum emulador é iniciado;
-- Não há reprodução de vídeo nem geração de thumbnails;
-- A seleção de gamelists ainda é temporária, válida durante a execução atual;
-- Empacotamento, instalador, assinatura e atualização serão tratados em etapa própria.
+- Não há reprodução de vídeo nem empacotamento de produção nesta etapa.

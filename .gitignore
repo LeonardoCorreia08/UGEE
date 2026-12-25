@@ -3,13 +3,10 @@
 *.tmp
 .DS_Store
 Thumbs.db
-/docs/
-/assets/
 
 # Configuracoes locais que podem conter credenciais ou dados pessoais
 **/es_settings.cfg
 **/es_systems.cfg
-
 # Exportacoes locais de inspecao
 platforms.json
 settings.normalized.json
@@ -21,6 +18,10 @@ settings.normalized.json
 /desktop/dist/
 /desktop/src-tauri/target/
 /desktop/src-tauri/gen/schemas/
-ui
-assets/es-theme-gameparts.zip
-*.zip
+
+# ROMs e mídias raspadas permanecem locais; não versionar o acervo
+/roms/*
+!/roms/README.md
+!/roms/.gitkeep
+/assets/
+/docs/
