@@ -1,31 +1,33 @@
-# Artefatos de compilação e arquivos temporários
+# Artefatos de compilacao e arquivos temporarios
 /target/
 *.log
 *.tmp
 .DS_Store
 Thumbs.db
 
-# Configurações locais que podem conter credenciais ou dados pessoais
+# Configuracoes locais que podem conter credenciais ou dados pessoais
 **/es_settings.cfg
 **/es_systems.cfg
 /config/input_profiles.json
 
-# Exportações locais de inspeção
+# Exportacoes locais de inspecao
 platforms.json
 settings.normalized.json
 
-# Exportações locais do catálogo de jogos
+# Exportacoes locais do catalogo de jogos
 *.games.json
 *.media.json
 *.analysis.json
 
-# Dependências e saídas do desktop
+# Dependencias e saidas do desktop
 /desktop/node_modules/
 /desktop/dist/
 /desktop/src-tauri/target/
 /desktop/src-tauri/gen/schemas/
 
-# ROMs e mídias raspadas permanecem locais; não versionar o acervo
+# Pastas ignoradas por completo
+/assets/
+/docs/
 /roms/*
 !/roms/README.md
 !/roms/.gitkeep
@@ -33,6 +35,5 @@ settings.normalized.json
 /roms/atari2600/*
 !/roms/atari2600/.gitkeep
 
-# Conteúdo local de assets e documentação
-/assets/
-/docs/
+# Arquivos compactados pesados
+*.zip
