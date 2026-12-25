@@ -1,4 +1,5 @@
 use std::path::Path;
+use ugee_binary::{BinaryInspector, BinaryInspectionReport};
 
 use ugee_config::{parse_settings_from_file, SettingsCatalog, SettingsStats};
 use ugee_domain::{CatalogStats, GameCatalog, PlatformCatalog};
@@ -305,6 +306,15 @@ impl UgeeCore {
         }
 
         Ok(audit_catalog(games, base_directory, options))
+    }
+
+    /// Inspeciona um arquivo binário sem executá-lo ou modificá-lo.
+    /// A leitura do cabeçalho é limitada e o SHA-256 é calculado em fluxo.
+    pub fn inspect_binary_file(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<BinaryInspectionReport, CoreError> {
+        Ok(BinaryInspector::inspect_file(path)?)
     }
 
     pub fn plan_launch(

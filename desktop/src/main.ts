@@ -31,6 +31,12 @@ interface PlatformSummary {
   acceptedExtensions: string[];
   emulatorCount: number;
   coreCount: number;
+  emulators: EmulatorOption[];
+}
+
+interface EmulatorOption {
+  id: string;
+  cores: string[];
 }
 
 interface DuplicatePlatformId {
@@ -39,6 +45,7 @@ interface DuplicatePlatformId {
 }
 
 interface CatalogSummary {
+  lastSelectedPlatformKey: string | null;
   platformCount: number;
   uniquePlatformIds: number;
   emulatorBindings: number;
@@ -66,6 +73,8 @@ interface GameLibraryEntry {
   playCount: string | null;
   lastPlayed: string | null;
   isFavorite: boolean;
+  isRecent: boolean;
+  launchCount: number | null;
   hasImage: boolean;
   hasVideo: boolean;
   hasMarquee: boolean;
@@ -105,8 +114,84 @@ interface GameDetailsSummary {
   favorite: boolean | null;
   playCount: string | null;
   lastPlayed: string | null;
+  isFavorite: boolean;
+  isRecent: boolean;
+  launchCount: number | null;
   mediaAssets: MediaAssetSummary[];
   imageDataUrl: string | null;
+  videoDataUrl: string | null;
+}
+
+interface LaunchBindingSummary {
+  placeholder: string;
+  value: string | null;
+  kind: string;
+}
+
+interface LaunchWarningSummary {
+  kind: "romExtensionNotDeclared" | "runtimePlaceholderRequired";
+  extension?: string;
+  placeholder?: string;
+}
+
+interface LaunchPlanSummary {
+  platformId: string;
+  platformKey: string;
+  gamePath: string;
+  gameName: string | null;
+  emulatorId: string;
+  coreId: string | null;
+  commandTemplate: string;
+  commandTemplateSource: "platform" | "emulatorOverride";
+  bindings: LaunchBindingSummary[];
+  readiness: "bindingsResolved" | "requiresRuntimeBindings";
+  warnings: LaunchWarningSummary[];
+}
+
+interface PreparedLaunchSummary {
+  platformId: string;
+  gamePath: string;
+  emulatorId: string;
+  coreId: string | null;
+  program: string;
+  args: string[];
+}
+
+interface SessionSnapshot {
+  id: number;
+  platformId: string;
+  gamePath: string;
+  emulatorId: string;
+  coreId: string | null;
+  processId: number;
+  state: { state: "running" } | { state: "exited"; code: number | null } | { state: "terminated"; code: number | null };
+  elapsedMs: number;
+}
+
+interface SessionStartResult {
+  session: SessionSnapshot;
+  persistenceWarning: string | null;
+}
+
+interface InputProfileBinding {
+  control: string;
+  source:
+    | { kind: "button"; index: number }
+    | { kind: "axis"; index: number; direction: "negative" | "positive" }
+    | { kind: "hat"; index: number; direction: "up" | "down" | "left" | "right" };
+}
+
+interface InputProfileOption {
+  id: string;
+  displayName: string;
+  deadzonePercent: number;
+  bindingCount: number;
+  bindings: InputProfileBinding[];
+}
+
+interface InputProfilesSummary {
+  sourceFile: string | null;
+  profiles: InputProfileOption[];
 }
 
 interface DesktopState {
@@ -124,6 +209,15 @@ interface DesktopState {
   gamesBusy: boolean;
   gamesRequestId: number;
   detailsRequestId: number;
+  selectedGameKind: "game" | "folder" | null;
+  launchPlan: LaunchPlanSummary | null;
+  launchBusy: boolean;
+  gameFilter: "all" | "favorites" | "recent";
+  preparedLaunch: PreparedLaunchSummary | null;
+  sessions: SessionSnapshot[];
+  inputProfiles: InputProfileOption[];
+  inputProfileSource: string | null;
+  selectedInputProfileId: string | null;
 }
 
 const state: DesktopState = {
@@ -140,8 +234,19 @@ const state: DesktopState = {
   busy: false,
   gamesBusy: false,
   gamesRequestId: 0,
-  detailsRequestId: 0
+  detailsRequestId: 0,
+  selectedGameKind: null,
+  launchPlan: null,
+  launchBusy: false,
+  gameFilter: "all",
+  preparedLaunch: null,
+  sessions: [],
+  inputProfiles: [],
+  inputProfileSource: null,
+  selectedInputProfileId: null
 };
+
+let preparedLaunchArgumentsJson: string | null = null;
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -168,6 +273,27 @@ const clearSearchButton = element<HTMLButtonElement>("clear-game-search");
 const gameList = element<HTMLDivElement>("game-list");
 const previousPageButton = element<HTMLButtonElement>("previous-game-page");
 const nextPageButton = element<HTMLButtonElement>("next-game-page");
+const launchPanel = element<HTMLElement>("launch-panel");
+const launchEmulatorSelect = element<HTMLSelectElement>("launch-emulator");
+const launchCoreSelect = element<HTMLSelectElement>("launch-core");
+const prepareLaunchButton = element<HTMLButtonElement>("prepare-launch");
+const launchPlanPanel = element<HTMLDivElement>("launch-plan");
+const launchPlanReadiness = element<HTMLSpanElement>("launch-plan-readiness");
+const launchPlanBindings = element<HTMLDivElement>("launch-plan-bindings");
+const launchPlanWarnings = element<HTMLDivElement>("launch-plan-warnings");
+const launchCommandTemplate = element<HTMLElement>("launch-command-template");
+const favoriteToggleButton = element<HTMLButtonElement>("toggle-favorite");
+const runtimeBindingsInput = element<HTMLTextAreaElement>("runtime-bindings");
+const prepareExecutionButton = element<HTMLButtonElement>("prepare-execution");
+const startGameButton = element<HTMLButtonElement>("start-game");
+const preparedCommandPanel = element<HTMLDivElement>("prepared-command-panel");
+const preparedCommand = element<HTMLPreElement>("prepared-command");
+const gameVideo = element<HTMLVideoElement>("game-video");
+const sessionsList = element<HTMLDivElement>("sessions-list");
+const sessionsCount = element<HTMLSpanElement>("sessions-count");
+const inputProfileSelect = element<HTMLSelectElement>("input-profile-select");
+const inputDeviceStatus = element<HTMLSpanElement>("input-device-status");
+const inputProfileHint = element<HTMLParagraphElement>("input-profile-hint");
 
 function showToast(message: string, isError = false): void {
   toast.textContent = message;
@@ -330,6 +456,10 @@ function selectPlatform(platform: PlatformSummary): void {
   renderPlatformList();
   renderSelectedPlatform(platform);
   renderGameLibraryState();
+  void invoke("remember_platform_selection", { platformKey: platform.stableKey }).catch((error) => {
+    showToast(`Não foi possível salvar a plataforma selecionada: ${String(error)}`, true);
+  });
+  void loadInputProfiles(platform);
 
   if (state.gamelistPath) {
     statusMessage("Gamelist encontrada na pasta roms. Carregando biblioteca...");
@@ -442,7 +572,10 @@ function renderPlatformList(): void {
 
 function renderCatalog(catalog: CatalogSummary): void {
   state.catalog = catalog;
-  state.selectedPlatformKey = catalog.platforms[0]?.stableKey ?? null;
+  state.selectedPlatformKey =
+    catalog.platforms.find((platform) => platform.stableKey === catalog.lastSelectedPlatformKey)?.stableKey
+    ?? catalog.platforms[0]?.stableKey
+    ?? null;
   state.gamelistsByPlatform = Object.fromEntries(
     catalog.platforms
       .filter((platform) => Boolean(platform.gamelistPath))
@@ -470,6 +603,8 @@ function renderCatalog(catalog: CatalogSummary): void {
   renderPlatformList();
   renderSelectedPlatform(selectedPlatform());
   renderGameLibraryState();
+  const currentPlatform = selectedPlatform();
+  if (currentPlatform) void loadInputProfiles(currentPlatform);
 
   if (state.gamelistPath) {
     statusMessage("Gamelist encontrada automaticamente na pasta roms. Carregando biblioteca...");
@@ -621,6 +756,8 @@ async function loadPlatformGames(gamelistPath: string, page: number): Promise<vo
       platformKey: platform.stableKey,
       gamelistPath,
       searchText: gameSearchInput.value.trim() || null,
+      favoritesOnly: state.gameFilter === "favorites",
+      recentOnly: state.gameFilter === "recent",
       page
     });
 
@@ -721,6 +858,13 @@ function renderGamePage(): void {
       image.title = "Possui referência de imagem";
       indicators.append(image);
     }
+    if (entry.isRecent) {
+      const recent = document.createElement("span");
+      recent.className = "game-media-indicator recent-indicator";
+      recent.textContent = "REC";
+      recent.title = entry.launchCount ? `Iniciado ${entry.launchCount} vez(es)` : "Jogo recente";
+      indicators.append(recent);
+    }
 
     button.append(index, copy, indicators);
     button.addEventListener("click", () => {
@@ -759,7 +903,207 @@ async function loadGameDetails(entryIndex: number): Promise<void> {
   }
 }
 
+function clearLaunchPlan(): void {
+  state.launchPlan = null;
+  launchPlanPanel.hidden = true;
+  launchPlanBindings.replaceChildren();
+  launchPlanWarnings.replaceChildren();
+  launchCommandTemplate.textContent = "";
+  state.preparedLaunch = null;
+  preparedLaunchArgumentsJson = null;
+  preparedCommandPanel.hidden = true;
+  preparedCommand.textContent = "";
+  startGameButton.hidden = true;
+  startGameButton.disabled = true;
+  prepareExecutionButton.disabled = false;
+}
+
+function selectedEmulator(): EmulatorOption | null {
+  const platform = selectedPlatform();
+  if (!platform || !launchEmulatorSelect.value) return null;
+  return platform.emulators.find((item) => item.id === launchEmulatorSelect.value) ?? null;
+}
+
+function updatePrepareLaunchButton(): void {
+  const emulator = selectedEmulator();
+  const coreRequired = Boolean(emulator && emulator.cores.length > 0);
+  const validCore = !coreRequired || Boolean(launchCoreSelect.value);
+  prepareLaunchButton.disabled =
+    state.launchBusy ||
+    state.selectedGameKind !== "game" ||
+    !state.selectedPlatformKey ||
+    !state.gamelistPath ||
+    state.selectedGameIndex === null ||
+    !emulator ||
+    !validCore;
+  prepareLaunchButton.classList.toggle("loading", state.launchBusy);
+}
+
+function refreshLaunchCoreOptions(): void {
+  const emulator = selectedEmulator();
+  launchCoreSelect.replaceChildren();
+
+  const prompt = document.createElement("option");
+  prompt.value = "";
+  prompt.textContent = emulator?.cores.length ? "Selecione o núcleo" : "Não se aplica";
+  launchCoreSelect.append(prompt);
+
+  if (emulator?.cores.length) {
+    emulator.cores.forEach((coreId) => {
+      const option = document.createElement("option");
+      option.value = coreId;
+      option.textContent = coreId;
+      launchCoreSelect.append(option);
+    });
+    launchCoreSelect.disabled = false;
+  } else {
+    launchCoreSelect.disabled = true;
+  }
+
+  clearLaunchPlan();
+  updatePrepareLaunchButton();
+}
+
+function renderLaunchControls(kind: "game" | "folder"): void {
+  const platform = selectedPlatform();
+  state.selectedGameKind = kind;
+  launchPanel.hidden = kind !== "game";
+  launchEmulatorSelect.replaceChildren();
+
+  if (!platform || platform.emulators.length === 0) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Nenhum emulador associado";
+    launchEmulatorSelect.append(option);
+    launchEmulatorSelect.disabled = true;
+    launchCoreSelect.replaceChildren();
+    launchCoreSelect.disabled = true;
+    clearLaunchPlan();
+    updatePrepareLaunchButton();
+    return;
+  }
+
+  launchEmulatorSelect.disabled = false;
+  platform.emulators.forEach((emulator) => {
+    const option = document.createElement("option");
+    option.value = emulator.id;
+    option.textContent = emulator.id;
+    launchEmulatorSelect.append(option);
+  });
+
+  refreshLaunchCoreOptions();
+}
+
+function appendLaunchWarning(warning: LaunchWarningSummary): void {
+  const item = document.createElement("div");
+  item.className = "launch-warning";
+  item.textContent = warning.kind === "runtimePlaceholderRequired"
+    ? `Vinculação pendente: ${warning.placeholder ?? "variável de execução"}`
+    : `Extensão não declarada na plataforma: ${warning.extension ?? "desconhecida"}`;
+  launchPlanWarnings.append(item);
+}
+
+function renderLaunchPlan(plan: LaunchPlanSummary): void {
+  state.launchPlan = plan;
+  launchPlanPanel.hidden = false;
+
+  const ready = plan.readiness === "bindingsResolved";
+  launchPlanReadiness.textContent = ready
+    ? "VINCULAÇÕES CONHECIDAS"
+    : "EXIGE VINCULAÇÕES DE AMBIENTE";
+  launchPlanReadiness.classList.toggle("ready", ready);
+  launchPlanReadiness.classList.toggle("warning", !ready);
+
+  launchCommandTemplate.textContent = plan.commandTemplate;
+  launchPlanBindings.replaceChildren();
+
+  if (plan.bindings.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "launch-empty";
+    empty.textContent = "O template não contém marcadores para vincular.";
+    launchPlanBindings.append(empty);
+  } else {
+    plan.bindings.forEach((binding) => {
+      const row = document.createElement("div");
+      row.className = "launch-binding";
+      const key = document.createElement("code");
+      key.textContent = binding.placeholder;
+      const value = document.createElement("span");
+      value.textContent = binding.value ?? "PENDENTE · RESOLUÇÃO EM TEMPO DE EXECUÇÃO";
+      value.classList.toggle("pending", binding.value === null);
+      row.append(key, value);
+      launchPlanBindings.append(row);
+    });
+  }
+
+  launchPlanWarnings.replaceChildren();
+  if (plan.warnings.length === 0) {
+    const noWarnings = document.createElement("p");
+    noWarnings.className = "launch-empty";
+    noWarnings.textContent = "Nenhum aviso nesta preparação.";
+    launchPlanWarnings.append(noWarnings);
+  } else {
+    plan.warnings.forEach(appendLaunchWarning);
+  }
+
+  prepareExecutionButton.hidden = false;
+  prepareExecutionButton.disabled = false;
+  showToast("Plano de execução validado pelo núcleo Rust.");
+}
+
+async function prepareLaunch(): Promise<void> {
+  const platform = selectedPlatform();
+  if (
+    !platform ||
+    !state.systemsPath ||
+    !state.settingsPath ||
+    !state.gamelistPath ||
+    state.selectedGameIndex === null ||
+    state.selectedGameKind !== "game"
+  ) {
+    return;
+  }
+
+  const emulator = selectedEmulator();
+  if (!emulator) {
+    showToast("A plataforma não possui um emulador selecionado.", true);
+    return;
+  }
+
+  const coreId = emulator.cores.length > 0 ? launchCoreSelect.value || null : null;
+  if (emulator.cores.length > 0 && !coreId) {
+    showToast("Selecione o núcleo do emulador antes de preparar a execução.", true);
+    return;
+  }
+
+  state.launchBusy = true;
+  clearLaunchPlan();
+  updatePrepareLaunchButton();
+
+  try {
+    const plan = await invoke<LaunchPlanSummary>("build_launch_preview", {
+      systemsPath: state.systemsPath,
+      settingsPath: state.settingsPath,
+      platformKey: platform.stableKey,
+      gamelistPath: state.gamelistPath,
+      entryIndex: state.selectedGameIndex,
+      emulatorId: emulator.id,
+      coreId
+    });
+    renderLaunchPlan(plan);
+  } catch (error) {
+    showToast(`Não foi possível preparar o plano: ${String(error)}`, true);
+  } finally {
+    state.launchBusy = false;
+    updatePrepareLaunchButton();
+  }
+}
+
 function showGameDetailsLoading(): void {
+  state.selectedGameKind = null;
+  clearLaunchPlan();
+  launchPanel.hidden = true;
+  updatePrepareLaunchButton();
   const content = element<HTMLDivElement>("game-details-content");
   const empty = element<HTMLDivElement>("game-details-empty");
   content.hidden = true;
@@ -769,6 +1113,9 @@ function showGameDetailsLoading(): void {
 }
 
 function clearGameDetails(message: string): void {
+  state.selectedGameKind = null;
+  clearLaunchPlan();
+  launchPanel.hidden = true;
   const content = element<HTMLDivElement>("game-details-content");
   const empty = element<HTMLDivElement>("game-details-empty");
   content.hidden = true;
@@ -777,6 +1124,11 @@ function clearGameDetails(message: string): void {
   empty.querySelector("span")!.textContent = message;
   element<HTMLImageElement>("game-cover").removeAttribute("src");
   element<HTMLDivElement>("game-cover-placeholder").hidden = false;
+  favoriteToggleButton.hidden = true;
+  gameVideo.pause();
+  gameVideo.removeAttribute("src");
+  gameVideo.load();
+  gameVideo.hidden = true;
 }
 
 function appendDetail(parent: HTMLElement, label: string, value: string | null): void {
@@ -793,6 +1145,7 @@ function appendDetail(parent: HTMLElement, label: string, value: string | null):
 
 function renderGameDetails(details: GameDetailsSummary): void {
   element<HTMLDivElement>("game-details-empty").hidden = true;
+  renderLaunchControls(details.kind);
   const content = element<HTMLDivElement>("game-details-content");
   content.hidden = false;
 
@@ -845,6 +1198,488 @@ function renderGameDetails(details: GameDetailsSummary): void {
   const favorite = details.favorite === true ? "FAVORITO" : "JOGO";
   element<HTMLSpanElement>("game-detail-kind").textContent =
     details.kind === "folder" ? "PASTA" : favorite;
+  favoriteToggleButton.hidden = details.kind !== "game";
+  favoriteToggleButton.textContent = details.isFavorite ? "★ Remover dos favoritos" : "☆ Adicionar aos favoritos";
+  favoriteToggleButton.classList.toggle("is-favorite", details.isFavorite);
+
+  if (details.videoDataUrl) {
+    gameVideo.src = details.videoDataUrl;
+    gameVideo.hidden = false;
+  } else {
+    gameVideo.pause();
+    gameVideo.removeAttribute("src");
+    gameVideo.load();
+    gameVideo.hidden = true;
+  }
+}
+
+
+function readRuntimeBindings(): Record<string, string> {
+  const raw = runtimeBindingsInput.value.trim();
+  if (!raw) return {};
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("As vinculações adicionais devem ser um objeto JSON.");
+  }
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    if (typeof value !== "string") {
+      throw new Error(`A vinculação ${key} precisa ter um valor textual.`);
+    }
+    result[key] = value;
+  }
+  return result;
+}
+
+function currentLaunchArguments(): {
+  systemsPath: string;
+  settingsPath: string;
+  platformKey: string;
+  gamelistPath: string;
+  entryIndex: number;
+  emulatorId: string;
+  coreId: string | null;
+  runtimeBindings: Record<string, string>;
+} | null {
+  const platform = selectedPlatform();
+  const emulator = selectedEmulator();
+  if (
+    !platform || !emulator || !state.systemsPath || !state.settingsPath ||
+    !state.gamelistPath || state.selectedGameIndex === null
+  ) return null;
+  const coreId = emulator.cores.length > 0 ? launchCoreSelect.value || null : null;
+  if (emulator.cores.length > 0 && !coreId) {
+    throw new Error("Selecione o núcleo do emulador.");
+  }
+  return {
+    systemsPath: state.systemsPath,
+    settingsPath: state.settingsPath,
+    platformKey: platform.stableKey,
+    gamelistPath: state.gamelistPath,
+    entryIndex: state.selectedGameIndex,
+    emulatorId: emulator.id,
+    coreId,
+    runtimeBindings: readRuntimeBindings()
+  };
+}
+
+async function prepareFinalExecution(): Promise<void> {
+  try {
+    const args = currentLaunchArguments();
+    if (!args) {
+      showToast("Selecione um jogo, emulador e núcleo antes de preparar o comando.", true);
+      return;
+    }
+
+    prepareExecutionButton.disabled = true;
+    prepareExecutionButton.classList.add("loading");
+    state.preparedLaunch = await invoke<PreparedLaunchSummary>("prepare_game_execution", args);
+    preparedLaunchArgumentsJson = JSON.stringify(args);
+
+    preparedCommand.textContent = [
+      `Executável: ${state.preparedLaunch.program}`,
+      "",
+      "Argumentos:",
+      ...(state.preparedLaunch.args.length > 0
+        ? state.preparedLaunch.args.map((argument, index) => `  [${index + 1}] ${argument}`)
+        : ["  (nenhum)"])
+    ].join("\n");
+
+    preparedCommandPanel.hidden = false;
+    startGameButton.hidden = false;
+    startGameButton.disabled = false;
+    showToast("Comando final preparado. Nenhum processo foi iniciado.");
+  } catch (error) {
+    state.preparedLaunch = null;
+    preparedLaunchArgumentsJson = null;
+    preparedCommandPanel.hidden = true;
+    startGameButton.hidden = true;
+    showToast(`Não foi possível preparar a execução: ${String(error)}`, true);
+  } finally {
+    prepareExecutionButton.disabled = false;
+    prepareExecutionButton.classList.remove("loading");
+  }
+}
+
+async function startSelectedGame(): Promise<void> {
+  if (!state.preparedLaunch || !preparedLaunchArgumentsJson) {
+    showToast("Prepare o comando final antes de iniciar o jogo.", true);
+    return;
+  }
+
+  let args: ReturnType<typeof currentLaunchArguments>;
+  try {
+    args = currentLaunchArguments();
+  } catch (error) {
+    showToast(String(error), true);
+    return;
+  }
+  if (!args) {
+    showToast("A seleção atual do jogo não está completa.", true);
+    return;
+  }
+  if (JSON.stringify(args) !== preparedLaunchArgumentsJson) {
+    clearLaunchPlan();
+    showToast("A seleção ou os argumentos mudaram. Prepare o comando novamente antes de iniciar.", true);
+    return;
+  }
+
+  const accepted = window.confirm(
+    `Iniciar o jogo com este emulador?\n\n${state.preparedLaunch.program}\n\nO UGEE iniciará o processo diretamente.`
+  );
+  if (!accepted) return;
+
+  try {
+    startGameButton.disabled = true;
+    startGameButton.classList.add("loading");
+
+    const result = await invoke<SessionStartResult>("start_game_session", args);
+    showToast(
+      result.persistenceWarning
+        ? result.persistenceWarning
+        : `Jogo iniciado. Sessão ${result.session.id} · PID ${result.session.processId}.`,
+      Boolean(result.persistenceWarning)
+    );
+    await refreshSessions();
+  } catch (error) {
+    showToast(`Falha ao iniciar o jogo: ${String(error)}`, true);
+  } finally {
+    startGameButton.disabled = false;
+    startGameButton.classList.remove("loading");
+  }
+}
+
+function renderSessions(): void {
+  sessionsList.replaceChildren();
+  const active = state.sessions.filter((session) => session.state.state === "running").length;
+  sessionsCount.textContent = `${active} ATIVA(S) · ${state.sessions.length} REGISTRADA(S)`;
+
+  if (state.sessions.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "sessions-empty";
+    empty.textContent = "Nenhum jogo iniciado nesta sessão do UGEE.";
+    sessionsList.append(empty);
+    return;
+  }
+
+  [...state.sessions].sort((left, right) => right.id - left.id).forEach((session) => {
+    const row = document.createElement("article");
+    row.className = "session-row";
+
+    const details = document.createElement("div");
+    details.className = "session-copy";
+    const title = document.createElement("strong");
+    title.textContent = fileName(session.gamePath);
+    const subtitle = document.createElement("span");
+    subtitle.textContent = `${session.platformId} · ${session.emulatorId}${session.coreId ? ` / ${session.coreId}` : ""} · PID ${session.processId}`;
+    const status = document.createElement("small");
+    status.className = session.state.state === "running" ? "session-running" : "session-finished";
+    status.textContent = session.state.state === "running"
+      ? `EM EXECUÇÃO · ${Math.floor(session.elapsedMs / 1000)} s`
+      : `${session.state.state === "terminated" ? "ENCERRADA PELO UGEE" : "FINALIZADA"} · código ${session.state.code ?? "indisponível"}`;
+    details.append(title, subtitle, status);
+
+    const actions = document.createElement("div");
+    actions.className = "session-actions";
+    if (session.state.state === "running") {
+      const stop = document.createElement("button");
+      stop.type = "button";
+      stop.className = "secondary-button danger-button";
+      stop.textContent = "Encerrar";
+      stop.addEventListener("click", () => void terminateSession(session.id));
+      actions.append(stop);
+    } else {
+      const forget = document.createElement("button");
+      forget.type = "button";
+      forget.className = "secondary-button";
+      forget.textContent = "Remover";
+      forget.addEventListener("click", () => void forgetSession(session.id));
+      actions.append(forget);
+    }
+
+    row.append(details, actions);
+    sessionsList.append(row);
+  });
+}
+
+async function refreshSessions(): Promise<void> {
+  try {
+    state.sessions = await invoke<SessionSnapshot[]>("list_game_sessions");
+    renderSessions();
+  } catch (error) {
+    showToast(`Não foi possível atualizar as sessões: ${String(error)}`, true);
+  }
+}
+
+async function terminateSession(sessionId: number): Promise<void> {
+  if (!window.confirm(`Encerrar a sessão ${sessionId}? O processo do emulador será finalizado.`)) return;
+  try {
+    await invoke<SessionSnapshot>("terminate_game_session", { sessionId });
+    await refreshSessions();
+    showToast(`Sessão ${sessionId} encerrada.`);
+  } catch (error) {
+    showToast(`Não foi possível encerrar a sessão: ${String(error)}`, true);
+  }
+}
+
+async function forgetSession(sessionId: number): Promise<void> {
+  try {
+    await invoke("forget_game_session", { sessionId });
+    await refreshSessions();
+  } catch (error) {
+    showToast(`Não foi possível remover a sessão: ${String(error)}`, true);
+  }
+}
+
+async function toggleSelectedFavorite(): Promise<void> {
+  const platform = selectedPlatform();
+  const entry = state.gamePage?.entries.find((item) => item.originalIndex === state.selectedGameIndex);
+  if (!platform || !entry || entry.kind !== "game") return;
+
+  try {
+    const favorite = await invoke<boolean>("toggle_game_favorite", {
+      platformKey: platform.stableKey,
+      gamePath: entry.path
+    });
+    favoriteToggleButton.textContent = favorite ? "★ Remover dos favoritos" : "☆ Adicionar aos favoritos";
+    favoriteToggleButton.classList.toggle("is-favorite", favorite);
+
+    if (state.gameFilter === "favorites" && !favorite) {
+      await loadPlatformGames(state.gamelistPath!, state.gamePage?.page ?? 1);
+    } else if (state.gamePage) {
+      state.gamePage.entries = state.gamePage.entries.map((item) =>
+        item.originalIndex === entry.originalIndex
+          ? { ...item, isFavorite: favorite }
+          : item
+      );
+      renderGamePage();
+      await loadGameDetails(entry.originalIndex);
+    }
+
+    showToast(favorite ? "Jogo adicionado aos favoritos." : "Jogo removido dos favoritos.");
+  } catch (error) {
+    showToast(`Não foi possível atualizar o favorito: ${String(error)}`, true);
+  }
+}
+
+async function loadInputProfiles(platform: PlatformSummary): Promise<void> {
+  state.inputProfiles = [];
+  state.inputProfileSource = null;
+  state.selectedInputProfileId = null;
+  inputProfileSelect.replaceChildren();
+  inputProfileSelect.disabled = true;
+
+  try {
+    if (!state.systemsPath || !state.settingsPath) return;
+    const summary = await invoke<InputProfilesSummary>("load_input_profiles", {
+      systemsPath: state.systemsPath,
+      settingsPath: state.settingsPath,
+      platformKey: platform.stableKey
+    });
+    if (state.selectedPlatformKey !== platform.stableKey) return;
+
+    state.inputProfiles = summary.profiles;
+    state.inputProfileSource = summary.sourceFile;
+    const prompt = document.createElement("option");
+    prompt.value = "";
+    prompt.textContent = summary.profiles.length ? "Selecione um perfil" : "Sem perfil configurado";
+    inputProfileSelect.append(prompt);
+
+    summary.profiles.forEach((profile) => {
+      const option = document.createElement("option");
+      option.value = profile.id;
+      option.textContent = `${profile.displayName} · ${profile.deadzonePercent}% zona morta`;
+      inputProfileSelect.append(option);
+    });
+
+    inputProfileSelect.disabled = summary.profiles.length === 0;
+    inputProfileHint.textContent = summary.sourceFile
+      ? `${summary.profiles.length} perfil(is) personalizado(s) disponível(is) em ${summary.sourceFile}.`
+      : "Perfil padrão da Gamepad API carregado automaticamente. Para personalizar os botões, copie config\\input_profiles.example.json para config\\input_profiles.json.";
+    if (summary.profiles.length > 0) {
+      inputProfileSelect.value = summary.profiles[0].id;
+      state.selectedInputProfileId = summary.profiles[0].id;
+    }
+  } catch (error) {
+    inputProfileHint.textContent = `Não foi possível carregar os perfis de controle: ${String(error)}`;
+  }
+}
+
+function activeInputProfile(): InputProfileOption | null {
+  return state.inputProfiles.find((profile) => profile.id === state.selectedInputProfileId) ?? null;
+}
+
+function focusListItem(containerSelector: string, itemSelector: string, delta: number): void {
+  const container = document.querySelector<HTMLElement>(containerSelector);
+  if (!container) return;
+  const items = [...container.querySelectorAll<HTMLButtonElement>(itemSelector)]
+    .filter((item) => !item.disabled);
+  if (items.length === 0) return;
+
+  const current = items.indexOf(document.activeElement as HTMLButtonElement);
+  const next = current < 0
+    ? 0
+    : Math.max(0, Math.min(items.length - 1, current + delta));
+  items[next].focus();
+  items[next].scrollIntoView({ block: "nearest" });
+}
+
+function applyNavigationControl(control: string): void {
+  if (control === "up" || control === "down") {
+    const focus = document.activeElement;
+    if (focus instanceof HTMLElement && focus.closest("#platform-list")) {
+      focusListItem("#platform-list", ".platform-item", control === "up" ? -1 : 1);
+    } else if (focus instanceof HTMLElement && focus.closest("#game-list")) {
+      focusListItem("#game-list", ".game-row", control === "up" ? -1 : 1);
+    } else {
+      focusListItem("#platform-list", ".platform-item", 0);
+    }
+    return;
+  }
+
+  if (control === "left" || control === "right") {
+    const focus = document.activeElement;
+    if (control === "right" && focus instanceof HTMLElement && focus.closest("#platform-list")) {
+      focusListItem("#game-list", ".game-row", 0);
+    } else if (control === "left" && focus instanceof HTMLElement && focus.closest("#game-list")) {
+      const selected = platformList.querySelector<HTMLButtonElement>(".platform-item.selected");
+      selected?.focus();
+    }
+    return;
+  }
+
+  if (control === "a") {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused !== document.body) {
+      focused.click();
+    } else {
+      focusListItem("#platform-list", ".platform-item", 0);
+    }
+    return;
+  }
+
+  if (control === "b") {
+    const selected = platformList.querySelector<HTMLButtonElement>(".platform-item.selected");
+    selected?.focus();
+    return;
+  }
+
+  if (control === "select" && !favoriteToggleButton.hidden) {
+    favoriteToggleButton.click();
+  } else if (control === "start" && !prepareLaunchButton.disabled) {
+    prepareLaunchButton.click();
+  }
+}
+
+function gamepadBindingPressed(
+  gamepad: Gamepad,
+  binding: InputProfileBinding,
+  deadzone: number
+): boolean {
+  const source = binding.source;
+  if (source.kind === "button") {
+    return Boolean(gamepad.buttons[source.index]?.pressed);
+  }
+  if (source.kind === "axis") {
+    const value = gamepad.axes[source.index] ?? 0;
+    return source.direction === "negative" ? value < -deadzone : value > deadzone;
+  }
+  const dpadButton = {
+    up: 12,
+    down: 13,
+    left: 14,
+    right: 15
+  }[source.direction];
+  return Boolean(gamepad.buttons[dpadButton]?.pressed);
+}
+
+let previousGamepadControls = new Set<string>();
+function pollGamepadNavigation(): void {
+  const connected = Array.from(navigator.getGamepads?.() ?? []).find(
+    (gamepad): gamepad is Gamepad => Boolean(gamepad?.connected)
+  );
+  if (connected) {
+    const profile = activeInputProfile();
+    if (profile) {
+      const active = new Set<string>();
+      const deadzone = Math.max(0.1, Math.min(0.9, profile.deadzonePercent / 100));
+      for (const binding of profile.bindings) {
+        if (gamepadBindingPressed(connected, binding, deadzone)) active.add(binding.control);
+      }
+      for (const control of active) {
+        if (!previousGamepadControls.has(control)) applyNavigationControl(control);
+      }
+      previousGamepadControls = active;
+    }
+  } else {
+    previousGamepadControls = new Set<string>();
+  }
+  window.requestAnimationFrame(pollGamepadNavigation);
+}
+
+function configureKeyboardNavigation(): void {
+  window.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable)) {
+      return;
+    }
+
+    const focused = document.activeElement;
+    const inPlatforms = focused instanceof HTMLElement && Boolean(focused.closest("#platform-list"));
+    const inGames = focused instanceof HTMLElement && Boolean(focused.closest("#game-list"));
+    const selectedPlatform = platformList.querySelector<HTMLButtonElement>(".platform-item.selected");
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (inPlatforms) {
+        focusListItem("#platform-list", ".platform-item", event.key === "ArrowUp" ? -1 : 1);
+      } else if (inGames) {
+        focusListItem("#game-list", ".game-row", event.key === "ArrowUp" ? -1 : 1);
+      } else {
+        // A navegação começa da janela, sem exigir clique prévio na lista.
+        focusListItem("#platform-list", ".platform-item", 0);
+      }
+    } else if (event.key === "ArrowRight") {
+      if (inPlatforms || (!inGames && selectedPlatform)) {
+        event.preventDefault();
+        focusListItem("#game-list", ".game-row", 0);
+      }
+    } else if (event.key === "ArrowLeft") {
+      if (inGames) {
+        event.preventDefault();
+        selectedPlatform?.focus();
+      }
+    } else if (event.key === "Escape") {
+      selectedPlatform?.focus();
+    }
+  });
+}
+
+function configureGamepadEvents(): void {
+  window.addEventListener("gamepadconnected", (event) => {
+    const gamepadEvent = event as GamepadEvent;
+    inputDeviceStatus.textContent = `CONTROLE CONECTADO · ${gamepadEvent.gamepad.id.slice(0, 32)}`;
+  });
+  window.addEventListener("gamepaddisconnected", () => {
+    inputDeviceStatus.textContent = "TECLADO DISPONÍVEL";
+    previousGamepadControls = new Set<string>();
+  });
+  window.requestAnimationFrame(pollGamepadNavigation);
+}
+
+function configureGameFilters(): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-game-filter]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const filter = button.dataset.gameFilter;
+      if (filter !== "all" && filter !== "favorites" && filter !== "recent") return;
+      state.gameFilter = filter;
+      document.querySelectorAll("[data-game-filter]").forEach((item) => {
+        item.classList.toggle("active", item === button);
+      });
+      if (state.gamelistPath) void loadPlatformGames(state.gamelistPath, 1);
+    });
+  });
 }
 
 function configureNavigation(): void {
@@ -860,6 +1695,10 @@ function configureNavigation(): void {
       } else if (target === "platforms") {
         // O trilho permanece fixo na coluna direita; apenas reposiciona a lista interna.
         platformList.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (target === "sessions") {
+        element("sessions-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (target === "controls") {
+        element("input-panel").scrollIntoView({ behavior: "smooth", block: "start" });
       } else {
         element("game-library-panel").scrollIntoView({ behavior: "smooth", block: "start" });
       }
@@ -903,7 +1742,23 @@ async function initialize(): Promise<void> {
       void loadPlatformGames(state.gamelistPath, state.gamePage.page + 1);
     }
   });
+  launchEmulatorSelect.addEventListener("change", refreshLaunchCoreOptions);
+  launchCoreSelect.addEventListener("change", () => {
+    clearLaunchPlan();
+    updatePrepareLaunchButton();
+  });
+  prepareLaunchButton.addEventListener("click", () => void prepareLaunch());
+  prepareExecutionButton.addEventListener("click", () => void prepareFinalExecution());
+  startGameButton.addEventListener("click", () => void startSelectedGame());
+  favoriteToggleButton.addEventListener("click", () => void toggleSelectedFavorite());
+  inputProfileSelect.addEventListener("change", () => {
+    state.selectedInputProfileId = inputProfileSelect.value || null;
+    previousGamepadControls = new Set<string>();
+  });
 
+  configureGameFilters();
+  configureKeyboardNavigation();
+  configureGamepadEvents();
   configureNavigation();
   renderGameLibraryState();
 
@@ -933,6 +1788,9 @@ async function initialize(): Promise<void> {
 
   updateLoadButton();
   updateLibraryControls();
+  renderSessions();
+  await refreshSessions();
+  window.setInterval(() => void refreshSessions(), 2500);
 }
 
 void initialize();

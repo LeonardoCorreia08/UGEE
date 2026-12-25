@@ -57,3 +57,9 @@ pub use ugee_input::{
     AxisDirection, ControlBinding, DeviceMatch, HatDirection, InputProfile,
     InputProfileCatalog, InputProfileError, InputSource, LogicalControl,
 };
+
+pub use ugee_binary::{
+    BinaryFamily, BinaryFormat, BinaryIdentification, BinaryInspectionReport,
+    BinaryInspectError, BinaryInspector, CpuArchitecture, DetectionConfidence,
+    DetectionEvidence, DetectionMethod, Endianness,
+};

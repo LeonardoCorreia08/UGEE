@@ -1,12 +1,19 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     env,
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
 };
-use tauri::Manager;
-use ugee_core::{CorePaths, GameCatalog, GameQuery, UgeeCore};
+use tauri::{Manager, State};
+use ugee_core::{
+    AppState, CorePaths, ExecutionOptions, GameCatalog, GameIdentity, GameQuery,
+    InputProfileCatalog, LaunchSelection, PreparedLaunch, RuntimeBindings,
+    SessionId, SessionSnapshot, StateStore, UgeeCore,
+};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,6 +56,14 @@ struct PlatformSummary {
     accepted_extensions: Vec<String>,
     emulator_count: usize,
     core_count: usize,
+    emulators: Vec<EmulatorOption>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EmulatorOption {
+    id: String,
+    cores: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -61,6 +76,7 @@ struct DuplicatePlatformId {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CatalogSummary {
+    last_selected_platform_key: Option<String>,
     platform_count: usize,
     unique_platform_ids: usize,
     emulator_bindings: usize,
@@ -90,6 +106,8 @@ struct GameLibraryEntry {
     play_count: Option<String>,
     last_played: Option<String>,
     is_favorite: bool,
+    is_recent: bool,
+    launch_count: Option<u64>,
     has_image: bool,
     has_video: bool,
     has_marquee: bool,
@@ -135,8 +153,42 @@ struct GameDetailsSummary {
     favorite: Option<bool>,
     play_count: Option<String>,
     last_played: Option<String>,
+    is_favorite: bool,
+    is_recent: bool,
+    launch_count: Option<u64>,
     media_assets: Vec<MediaAssetSummary>,
     image_data_url: Option<String>,
+    video_data_url: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InputProfileOption {
+    id: String,
+    display_name: String,
+    deadzone_percent: u8,
+    binding_count: usize,
+    bindings: Vec<ugee_core::ControlBinding>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InputProfilesSummary {
+    source_file: Option<String>,
+    profiles: Vec<InputProfileOption>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionStartResult {
+    session: SessionSnapshot,
+    persistence_warning: Option<String>,
+}
+
+#[derive(Default)]
+struct DesktopRuntime {
+    session_core: Option<UgeeCore>,
+    session_config: Option<(PathBuf, PathBuf)>,
 }
 
 fn is_named_config_directory(path: &Path) -> bool {
@@ -178,6 +230,73 @@ fn app_settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     fs::create_dir_all(&directory)
         .map_err(|error| format!("Não foi possível criar a pasta de configuração do UGEE: {error}"))?;
     Ok(directory.join("installation.json"))
+}
+
+fn app_state_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Não foi possível localizar os dados locais do UGEE: {error}"))?;
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("Não foi possível criar a pasta de dados do UGEE: {error}"))?;
+    Ok(directory.join("state.json"))
+}
+
+fn open_state_store(app: &tauri::AppHandle) -> Result<StateStore, String> {
+    StateStore::open(app_state_file(app)?)
+        .map_err(|error| format!("Não foi possível abrir o estado local do UGEE: {error}"))
+}
+
+fn open_core_with_state(
+    app: &tauri::AppHandle,
+    systems_path: String,
+    settings_path: String,
+) -> Result<UgeeCore, String> {
+    UgeeCore::open_with_state(
+        CorePaths::new(systems_path, settings_path),
+        app_state_file(app)?,
+    )
+    .map_err(|error| error.to_string())
+}
+
+fn current_unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|duration| u64::try_from(duration.as_millis()).ok())
+        .unwrap_or(0)
+}
+
+fn build_runtime_bindings(
+    app: &tauri::AppHandle,
+    root: Option<&Path>,
+    supplied: BTreeMap<String, String>,
+) -> RuntimeBindings {
+    let mut bindings = RuntimeBindings::new();
+
+    if let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME")) {
+        let value = home.to_string_lossy().into_owned();
+        bindings.insert("HOME", value.clone());
+        bindings.insert("USERPROFILE", value);
+    }
+    if let Some(app_data) = app.path().app_data_dir().ok() {
+        bindings.insert("APPDATA", app_data.to_string_lossy().into_owned());
+    }
+    if let Some(root) = root {
+        bindings.insert("UGEE_ROOT", root.to_string_lossy().into_owned());
+        let config = root.join("config");
+        if config.is_dir() {
+            bindings.insert("CONFIG", config.to_string_lossy().into_owned());
+        }
+    }
+
+    for (key, value) in supplied {
+        if !key.trim().is_empty() {
+            bindings.insert(key, value);
+        }
+    }
+
+    bindings
 }
 
 fn read_saved_root(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
@@ -441,6 +560,25 @@ fn read_image_data_url(path: &Path) -> Option<String> {
     Some(format!("data:{mime};base64,{}", BASE64.encode(bytes)))
 }
 
+fn read_video_data_url(path: &Path) -> Option<String> {
+    const MAX_PREVIEW_BYTES: u64 = 48 * 1024 * 1024;
+
+    let mime = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "ogv" | "ogg" => "video/ogg",
+        _ => return None,
+    };
+
+    let metadata = fs::metadata(path).ok()?;
+    if !metadata.is_file() || metadata.len() > MAX_PREVIEW_BYTES {
+        return None;
+    }
+
+    let bytes = fs::read(path).ok()?;
+    Some(format!("data:{mime};base64,{}", BASE64.encode(bytes)))
+}
+
 #[tauri::command]
 fn app_info() -> AppInfo {
     AppInfo {
@@ -454,12 +592,16 @@ fn app_info() -> AppInfo {
 /// campos necessários para a tela de seleção de plataformas.
 #[tauri::command]
 fn load_platform_catalog(
+    app: tauri::AppHandle,
     systems_path: String,
     settings_path: String,
 ) -> Result<CatalogSummary, String> {
     let root_directory = root_from_systems_path(&systems_path);
     let roms_directory = root_directory.map(|root| root.join("roms"));
-    let core = open_core(systems_path, settings_path)?;
+    let core = open_core_with_state(&app, systems_path, settings_path)?;
+    let last_selected_platform_key = core
+        .state()
+        .and_then(|store| store.state().last_selected_platform_key.clone());
     let overview = core.overview();
     let platform_catalog = core.platforms();
 
@@ -480,12 +622,17 @@ fn load_platform_catalog(
             accepted_extensions: platform.accepted_extensions.clone(),
             emulator_count: platform.emulators.len(),
             core_count: platform.emulators.iter().map(|emulator| emulator.cores.len()).sum(),
+            emulators: platform.emulators.iter().map(|emulator| EmulatorOption {
+                id: emulator.id.clone(),
+                cores: emulator.cores.iter().map(|core| core.id.clone()).collect(),
+            }).collect(),
         })
         .collect();
 
     let stats = overview.platform_stats;
 
     Ok(CatalogSummary {
+        last_selected_platform_key,
         platform_count: stats.platform_count,
         unique_platform_ids: stats.unique_platform_ids,
         emulator_bindings: stats.emulator_bindings,
@@ -508,14 +655,17 @@ fn load_platform_catalog(
 /// Pesquisa, filtros e paginação são executados no núcleo Rust.
 #[tauri::command]
 fn load_platform_games(
+    app: tauri::AppHandle,
     systems_path: String,
     settings_path: String,
     platform_key: String,
     gamelist_path: String,
     search_text: Option<String>,
+    favorites_only: Option<bool>,
+    recent_only: Option<bool>,
     page: usize,
 ) -> Result<GameLibraryPage, String> {
-    let core = open_core(systems_path, settings_path)?;
+    let core = open_core_with_state(&app, systems_path, settings_path)?;
     let catalog = core
         .load_game_catalog(&platform_key, &gamelist_path)
         .map_err(|error| error.to_string())?;
@@ -524,6 +674,8 @@ fn load_platform_games(
         text: search_text.filter(|value| !value.trim().is_empty()),
         page: page.max(1),
         page_size: 40,
+        favorites_only: favorites_only.unwrap_or(false),
+        recent_only: recent_only.unwrap_or(false),
         ..GameQuery::default()
     };
 
@@ -553,6 +705,8 @@ fn load_platform_games(
                 play_count: entry.play_count.clone(),
                 last_played: entry.last_played.clone(),
                 is_favorite: item.is_favorite || entry.favorite == Some(true),
+                is_recent: item.is_recent,
+                launch_count: item.launch_count,
                 has_image: entry.media.image().is_some(),
                 has_video: entry.media.video().is_some(),
                 has_marquee: entry.media.marquee().is_some(),
@@ -577,13 +731,14 @@ fn load_platform_games(
 /// O caminho de mídia é relido da gamelist e resolvido por ugee-media.
 #[tauri::command]
 fn load_game_details(
+    app: tauri::AppHandle,
     systems_path: String,
     settings_path: String,
     platform_key: String,
     gamelist_path: String,
     entry_index: usize,
 ) -> Result<GameDetailsSummary, String> {
-    let core = open_core(systems_path, settings_path)?;
+    let core = open_core_with_state(&app, systems_path, settings_path)?;
     let catalog = core
         .load_game_catalog(&platform_key, &gamelist_path)
         .map_err(|error| error.to_string())?;
@@ -635,6 +790,16 @@ fn load_game_details(
             .and_then(|asset| read_image_data_url(Path::new(&asset.resolved_path)))
     });
 
+    let video_data_url = media_assets
+        .iter()
+        .find(|asset| asset.media_type == "video" && asset.availability == "file")
+        .and_then(|asset| read_video_data_url(Path::new(&asset.resolved_path)));
+
+    let identity = GameIdentity::new(platform_key, entry.path.clone());
+    let favorite_state = core.state().map(|store| store.state());
+    let is_favorite = favorite_state.is_some_and(|stored| stored.is_favorite(&identity));
+    let recent = favorite_state.and_then(|stored| stored.recent_game(&identity));
+
     Ok(GameDetailsSummary {
         original_index: entry_index,
         kind: entry_kind(&entry),
@@ -650,9 +815,307 @@ fn load_game_details(
         favorite: entry.favorite,
         play_count: entry.play_count,
         last_played: entry.last_played,
+        is_favorite,
+        is_recent: recent.is_some(),
+        launch_count: recent.map(|item| item.launch_count),
         media_assets,
         image_data_url,
+        video_data_url,
     })
+}
+
+/// Prepara e valida o plano de execução para o jogo selecionado.
+/// Esta etapa é somente descritiva: nenhum processo é iniciado e nenhum
+/// template é interpretado como shell.
+#[tauri::command]
+fn build_launch_preview(
+    systems_path: String,
+    settings_path: String,
+    platform_key: String,
+    gamelist_path: String,
+    entry_index: usize,
+    emulator_id: String,
+    core_id: Option<String>,
+) -> Result<ugee_core::LaunchPlan, String> {
+    let core = open_core(systems_path, settings_path)?;
+    let catalog = core
+        .load_game_catalog(&platform_key, &gamelist_path)
+        .map_err(|error| error.to_string())?;
+
+    let selection = LaunchSelection::new(emulator_id, core_id);
+    core.plan_launch(&catalog, &platform_key, entry_index, &selection)
+        .map_err(|error| error.to_string())
+}
+
+
+#[tauri::command]
+fn load_input_profiles(
+    systems_path: String,
+    settings_path: String,
+    platform_key: String,
+) -> Result<InputProfilesSummary, String> {
+    let root = root_from_systems_path(&systems_path)
+        .ok_or_else(|| "Não foi possível identificar a raiz da instalação.".to_owned())?;
+    let file = root.join("config").join("input_profiles.json");
+    // Perfil interno baseado no mapeamento padrão da Gamepad API (layout padrão W3C).
+    // Um arquivo local input_profiles.json substitui este padrão quando existe.
+    const BUILTIN_GAMEPAD_PROFILE: &str = r#"
+    {
+      "schemaVersion": 1,
+      "profiles": [{
+        "id": "gamepad-standard",
+        "displayName": "Controle padrão (Gamepad API)",
+        "platformIds": [],
+        "deviceMatch": null,
+        "deadzonePercent": 16,
+        "bindings": [
+          {"control":"up","source":{"kind":"axis","index":1,"direction":"negative"}},
+          {"control":"down","source":{"kind":"axis","index":1,"direction":"positive"}},
+          {"control":"left","source":{"kind":"axis","index":0,"direction":"negative"}},
+          {"control":"right","source":{"kind":"axis","index":0,"direction":"positive"}},
+          {"control":"a","source":{"kind":"button","index":0}},
+          {"control":"b","source":{"kind":"button","index":1}},
+          {"control":"x","source":{"kind":"button","index":2}},
+          {"control":"y","source":{"kind":"button","index":3}},
+          {"control":"l1","source":{"kind":"button","index":4}},
+          {"control":"r1","source":{"kind":"button","index":5}},
+          {"control":"select","source":{"kind":"button","index":8}},
+          {"control":"start","source":{"kind":"button","index":9}}
+        ]
+      }]
+    }"#;
+
+    let (catalog, source_file) = if file.is_file() {
+        (
+            InputProfileCatalog::load_json(&file)
+                .map_err(|error| format!("O arquivo de perfis de controle é inválido: {error}"))?,
+            Some(file.to_string_lossy().into_owned()),
+        )
+    } else {
+        (
+            serde_json::from_str::<InputProfileCatalog>(BUILTIN_GAMEPAD_PROFILE)
+                .map_err(|error| format!("O perfil padrão de controle é inválido: {error}"))?,
+            None,
+        )
+    };
+    let core = open_core(systems_path, settings_path)?;
+    let profiles = core
+        .input_profiles_for_platform(&platform_key, &catalog)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .map(|profile| InputProfileOption {
+            id: profile.id.clone(),
+            display_name: profile.display_name.clone(),
+            deadzone_percent: profile.deadzone_percent,
+            binding_count: profile.bindings.len(),
+            bindings: profile.bindings.clone(),
+        })
+        .collect();
+
+    Ok(InputProfilesSummary {
+        source_file,
+        profiles,
+    })
+}
+
+#[tauri::command]
+fn load_user_state(app: tauri::AppHandle) -> Result<AppState, String> {
+    let store = open_state_store(&app)?;
+    Ok(store.state().clone())
+}
+
+#[tauri::command]
+fn remember_platform_selection(
+    app: tauri::AppHandle,
+    platform_key: String,
+) -> Result<(), String> {
+    let mut store = open_state_store(&app)?;
+    store
+        .set_last_selected_platform(platform_key)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn toggle_game_favorite(
+    app: tauri::AppHandle,
+    platform_key: String,
+    game_path: String,
+) -> Result<bool, String> {
+    let mut store = open_state_store(&app)?;
+    let identity = GameIdentity::new(platform_key, game_path);
+    if store.state().is_favorite(&identity) {
+        store.remove_favorite(&identity).map_err(|error| error.to_string())?;
+        Ok(false)
+    } else {
+        store.add_favorite(identity).map_err(|error| error.to_string())?;
+        Ok(true)
+    }
+}
+
+#[tauri::command]
+fn prepare_game_execution(
+    app: tauri::AppHandle,
+    systems_path: String,
+    settings_path: String,
+    platform_key: String,
+    gamelist_path: String,
+    entry_index: usize,
+    emulator_id: String,
+    core_id: Option<String>,
+    runtime_bindings: BTreeMap<String, String>,
+) -> Result<PreparedLaunch, String> {
+    let root = root_from_systems_path(&systems_path);
+    let core = open_core_with_state(&app, systems_path, settings_path)?;
+    let catalog = core
+        .load_game_catalog(&platform_key, &gamelist_path)
+        .map_err(|error| error.to_string())?;
+    let selection = LaunchSelection::new(emulator_id, core_id);
+    let plan = core
+        .plan_launch(&catalog, &platform_key, entry_index, &selection)
+        .map_err(|error| error.to_string())?;
+    let bindings = build_runtime_bindings(&app, root.as_deref(), runtime_bindings);
+    core.prepare_launch(&plan, &bindings)
+        .map_err(|error| format!("Não foi possível preparar os argumentos: {error}"))
+}
+
+#[tauri::command]
+fn start_game_session(
+    app: tauri::AppHandle,
+    desktop_runtime: State<'_, Mutex<DesktopRuntime>>,
+    systems_path: String,
+    settings_path: String,
+    platform_key: String,
+    gamelist_path: String,
+    entry_index: usize,
+    emulator_id: String,
+    core_id: Option<String>,
+    runtime_bindings: BTreeMap<String, String>,
+) -> Result<SessionStartResult, String> {
+    let requested_paths = (
+        PathBuf::from(&systems_path),
+        PathBuf::from(&settings_path),
+    );
+    let mut runtime = desktop_runtime
+        .lock()
+        .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
+
+    let needs_new_core = runtime.session_core.is_none()
+        || runtime.session_config.as_ref() != Some(&requested_paths);
+
+    if needs_new_core {
+        if runtime
+            .session_core
+            .as_ref()
+            .is_some_and(UgeeCore::has_active_sessions)
+        {
+            return Err(
+                "Há jogos em execução usando outra configuração. Encerre essas sessões antes de trocar o catálogo."
+                    .to_owned(),
+            );
+        }
+
+        runtime.session_core = Some(open_core_with_state(
+            &app,
+            systems_path.clone(),
+            settings_path.clone(),
+        )?);
+        runtime.session_config = Some(requested_paths);
+    }
+
+    let root = root_from_systems_path(&systems_path);
+    let core = runtime
+        .session_core
+        .as_mut()
+        .ok_or_else(|| "O núcleo de sessões não foi inicializado.".to_owned())?;
+
+    let catalog = core
+        .load_game_catalog(&platform_key, &gamelist_path)
+        .map_err(|error| error.to_string())?;
+    let game_name = catalog.entries.get(entry_index).and_then(|entry| entry.name.clone());
+    let selection = LaunchSelection::new(emulator_id, core_id);
+    let plan = core
+        .plan_launch(&catalog, &platform_key, entry_index, &selection)
+        .map_err(|error| error.to_string())?;
+    let bindings = build_runtime_bindings(&app, root.as_deref(), runtime_bindings);
+    let prepared = core
+        .prepare_launch(&plan, &bindings)
+        .map_err(|error| format!("Não foi possível preparar a execução: {error}"))?;
+
+    if prepared.program.trim().is_empty() {
+        return Err("O executável do emulador está vazio.".to_owned());
+    }
+
+    let mut options = ExecutionOptions::default();
+    options.working_directory = root.clone();
+
+    let session = core
+        .start_session(&prepared, &options)
+        .map_err(|error| format!("O Windows não conseguiu iniciar o emulador: {error}"))?;
+
+    let persistence_warning = core
+        .state_mut()
+        .and_then(|store| {
+            store
+                .record_launch(
+                    GameIdentity::new(platform_key, prepared.game_path.clone()),
+                    game_name,
+                    current_unix_ms(),
+                )
+                .err()
+        })
+        .map(|error| format!("O jogo iniciou, mas o histórico não foi salvo: {error}"));
+
+    Ok(SessionStartResult {
+        session,
+        persistence_warning,
+    })
+}
+
+#[tauri::command]
+fn list_game_sessions(
+    desktop_runtime: State<'_, Mutex<DesktopRuntime>>,
+) -> Result<Vec<SessionSnapshot>, String> {
+    let mut runtime = desktop_runtime
+        .lock()
+        .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
+    match runtime.session_core.as_mut() {
+        Some(core) => core
+            .poll_all_sessions()
+            .map_err(|error| error.to_string()),
+        None => Ok(Vec::new()),
+    }
+}
+
+#[tauri::command]
+fn terminate_game_session(
+    desktop_runtime: State<'_, Mutex<DesktopRuntime>>,
+    session_id: u64,
+) -> Result<SessionSnapshot, String> {
+    let mut runtime = desktop_runtime
+        .lock()
+        .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
+    let core = runtime
+        .session_core
+        .as_mut()
+        .ok_or_else(|| "Não há sessões de jogos registradas.".to_owned())?;
+    core.terminate_session(SessionId(session_id))
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn forget_game_session(
+    desktop_runtime: State<'_, Mutex<DesktopRuntime>>,
+    session_id: u64,
+) -> Result<(), String> {
+    let mut runtime = desktop_runtime
+        .lock()
+        .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
+    let core = runtime
+        .session_core
+        .as_mut()
+        .ok_or_else(|| "Não há sessões de jogos registradas.".to_owned())?;
+    core.forget_session(SessionId(session_id))
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -744,13 +1207,40 @@ mod installation_discovery_tests {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(Mutex::new(DesktopRuntime::default()))
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                let runtime_state = window.app_handle().state::<Mutex<DesktopRuntime>>();
+                if let Ok(mut runtime) = runtime_state.lock() {
+                    if let Some(core) = runtime.session_core.as_mut() {
+                        if let Ok(sessions) = core.poll_all_sessions() {
+                            for session in sessions {
+                                if session.state.is_running() {
+                                    let _ = core.terminate_session(session.id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             app_info,
             get_installation_info,
             save_installation_root,
             load_platform_catalog,
             load_platform_games,
-            load_game_details
+            load_game_details,
+            build_launch_preview,
+            load_input_profiles,
+            load_user_state,
+            remember_platform_selection,
+            toggle_game_favorite,
+            prepare_game_execution,
+            start_game_session,
+            list_game_sessions,
+            terminate_game_session,
+            forget_game_session
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível iniciar o aplicativo UGEE");

@@ -8,6 +8,7 @@ use ugee_platforms::PlatformImportError;
 use ugee_emulator::EmulatorProfileError;
 use ugee_input::InputProfileError;
 use ugee_launch::LaunchPlanError;
+use ugee_binary::BinaryInspectError;
 
 /// Erros expostos pela fachada principal do UGEE.
 #[derive(Debug)]
@@ -26,6 +27,7 @@ pub enum CoreError {
     EmulatorProfile(EmulatorProfileError),
     InputProfile(InputProfileError),
     LaunchPlan(LaunchPlanError),
+    BinaryInspect(BinaryInspectError),
     GameEntryNotFound { entry_index: usize },
     PlatformNotFound { platform_key: String },
 }
@@ -59,6 +61,7 @@ impl fmt::Display for CoreError {
             Self::EmulatorProfile(source) => write!(f, "falha no perfil de emulador: {source}"),
             Self::InputProfile(source) => write!(f, "falha no perfil de controle: {source}"),
             Self::LaunchPlan(source) => write!(f, "falha ao criar plano de execução: {source}"),
+            Self::BinaryInspect(source) => write!(f, "falha na inspeção binária: {source}"),
             Self::GameEntryNotFound { entry_index } => write!(f, "entrada de jogo não encontrada no índice {entry_index}"),
             Self::PlatformNotFound { platform_key } => {
                 write!(f, "a chave de plataforma '{platform_key}' não existe no catálogo")
@@ -84,6 +87,7 @@ impl Error for CoreError {
             Self::EmulatorProfile(source) => Some(source),
             Self::InputProfile(source) => Some(source),
             Self::LaunchPlan(source) => Some(source),
+            Self::BinaryInspect(source) => Some(source),
             Self::PlatformNotFound { .. } | Self::GameEntryNotFound { .. } => None,
         }
     }
@@ -170,5 +174,11 @@ impl From<InputProfileError> for CoreError {
 impl From<LaunchPlanError> for CoreError {
     fn from(value: LaunchPlanError) -> Self {
         Self::LaunchPlan(value)
+    }
+}
+
+impl From<BinaryInspectError> for CoreError {
+    fn from(value: BinaryInspectError) -> Self {
+        Self::BinaryInspect(value)
     }
 }

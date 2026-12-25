@@ -24,6 +24,8 @@
         <nav class="main-nav" aria-label="Navegação principal">
           <button class="nav-item active" type="button" data-nav="library">Biblioteca</button>
           <button class="nav-item" type="button" data-nav="platforms">Plataformas</button>
+          <button class="nav-item" type="button" data-nav="sessions">Sessões</button>
+          <button class="nav-item" type="button" data-nav="controls">Controles</button>
           <button class="nav-item" type="button" data-nav="settings">Configurações</button>
         </nav>
 
@@ -171,6 +173,11 @@
                 <button class="secondary-button" id="search-games" type="button" disabled>Pesquisar</button>
                 <button class="secondary-button clear-search-button" id="clear-game-search" type="button" disabled>Limpar</button>
               </div>
+              <div class="game-filter-controls" role="group" aria-label="Filtro de biblioteca">
+                <button class="filter-chip active" type="button" data-game-filter="all">Todos</button>
+                <button class="filter-chip" type="button" data-game-filter="favorites">Favoritos</button>
+                <button class="filter-chip" type="button" data-game-filter="recent">Recentes</button>
+              </div>
             </div>
 
             <p class="game-library-note">
@@ -229,9 +236,108 @@ O UGEE procura automaticamente <code>roms\[pasta da plataforma]\gamelist.xml</co
                   </div>
 
                   <div class="game-detail-metadata" id="game-detail-metadata"></div>
+                  <div class="game-detail-actions">
+                    <button class="secondary-button favorite-toggle" id="toggle-favorite" type="button" hidden>Adicionar aos favoritos</button>
+                  </div>
                   <div class="game-media-status" id="game-media-status"></div>
+                  <video class="game-video-preview" id="game-video" controls playsinline preload="metadata" hidden>
+                    Seu navegador não oferece suporte à reprodução deste vídeo.
+                  </video>
+
+                  <section class="launch-panel" id="launch-panel" aria-labelledby="launch-panel-title" hidden>
+                    <header class="launch-panel-heading">
+                      <div>
+                        <span class="section-overline">PRÓXIMA AÇÃO</span>
+                        <h4 id="launch-panel-title">Preparar execução</h4>
+                      </div>
+                      <span class="setup-state">SEM PROCESSO INICIADO</span>
+                    </header>
+
+                    <div class="launch-selectors">
+                      <label>
+                        <span>EMULADOR</span>
+                        <select id="launch-emulator" aria-label="Emulador"></select>
+                      </label>
+                      <label>
+                        <span>NÚCLEO</span>
+                        <select id="launch-core" aria-label="Núcleo"></select>
+                      </label>
+                      <button class="primary-button" id="prepare-launch" type="button" disabled>
+                        <span>Preparar plano</span><span class="button-arrow" aria-hidden="true">↗</span>
+                      </button>
+                    </div>
+
+                    <div class="launch-plan" id="launch-plan" hidden>
+                      <div class="launch-plan-status">
+                        <span>VALIDAÇÃO DO NÚCLEO RUST</span>
+                        <strong id="launch-plan-readiness">—</strong>
+                      </div>
+                      <p class="launch-plan-note">
+                        Revise as vinculações. O comando final será preparado sem shell e só será executado após sua confirmação.
+                      </p>
+                      <div class="launch-plan-bindings" id="launch-plan-bindings"></div>
+                      <div class="launch-plan-warnings" id="launch-plan-warnings"></div>
+                      <label class="runtime-bindings-field">
+                        <span>VINCULAÇÕES ADICIONAIS (JSON, OPCIONAL)</span>
+                        <textarea id="runtime-bindings" rows="3" spellcheck="false" placeholder='{"HOME":"C:\\Users\\SeuUsuario","CONTROLLERSCONFIG":"D:\\Controles\\controle.cfg"}'></textarea>
+                      </label>
+                      <div class="execution-actions">
+                        <button class="secondary-button" id="prepare-execution" type="button">Preparar comando final</button>
+                        <button class="primary-button" id="start-game" type="button" disabled hidden>Iniciar jogo</button>
+                      </div>
+                      <div class="prepared-command-panel" id="prepared-command-panel" hidden>
+                        <span class="section-overline">COMANDO E ARGUMENTOS SEPARADOS</span>
+                        <pre id="prepared-command"></pre>
+                        <p>O UGEE iniciará este executável diretamente, sem CMD, PowerShell ou shell intermediário.</p>
+                      </div>
+                      <details class="launch-template-details">
+                        <summary>Ver template de comando original</summary>
+                        <pre id="launch-command-template"></pre>
+                      </details>
+                    </div>
+                  </section>
                 </div>
               </section>
+            </div>
+          </section>
+
+          <section class="input-panel" id="input-panel" aria-labelledby="input-panel-title">
+            <header class="section-heading">
+              <div>
+                <span class="section-overline">NAVEGAÇÃO E CONTROLES</span>
+                <h2 id="input-panel-title">Controles</h2>
+              </div>
+              <span class="setup-state" id="input-device-status">TECLADO DISPONÍVEL</span>
+            </header>
+            <div class="input-panel-content">
+              <label class="input-profile-field">
+                <span>PERFIL DA PLATAFORMA</span>
+                <select id="input-profile-select" disabled>
+                  <option value="">Nenhum perfil configurado</option>
+                </select>
+              </label>
+              <p id="input-profile-hint">
+                O UGEE procura config\\input_profiles.json. Setas e Enter funcionam como navegação básica; controles compatíveis usam a API Gamepad do WebView2.
+              </p>
+              <div class="input-shortcuts">
+                <span>↑ ↓ Navegar</span>
+                <span>Enter / A Selecionar</span>
+                <span>Esc / B Voltar</span>
+                <span>Start Preparar jogo</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="sessions-panel" id="sessions-panel" aria-labelledby="sessions-panel-title">
+            <header class="section-heading">
+              <div>
+                <span class="section-overline">PROCESSOS GERENCIADOS PELO RUST</span>
+                <h2 id="sessions-panel-title">Sessões de jogos</h2>
+              </div>
+              <span class="setup-state" id="sessions-count">0 ATIVAS</span>
+            </header>
+            <div class="sessions-list" id="sessions-list">
+              <div class="sessions-empty">Nenhum jogo iniciado nesta sessão do UGEE.</div>
             </div>
           </section>
 

@@ -20,3 +20,4 @@ ugee-apply = { path = "../ugee-apply" }
 ugee-audit = { path = "../ugee-audit" }
 ugee-emulator = { path = "../ugee-emulator" }
 ugee-input = { path = "../ugee-input" }
+ugee-binary = { path = "../ugee-binary" }

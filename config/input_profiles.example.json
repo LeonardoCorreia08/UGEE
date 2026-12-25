@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "xinput-standard",
+      "displayName": "Controle padrão XInput",
+      "platformIds": [],
+      "deviceMatch": null,
+      "deadzonePercent": 16,
+      "bindings": [
+        {
+          "control": "up",
+          "source": {
+            "kind": "axis",
+            "index": 1,
+            "direction": "negative"
+          }
+        },
+        {
+          "control": "down",
+          "source": {
+            "kind": "axis",
+            "index": 1,
+            "direction": "positive"
+          }
+        },
+        {
+          "control": "left",
+          "source": {
+            "kind": "axis",
+            "index": 0,
+            "direction": "negative"
+          }
+        },
+        {
+          "control": "right",
+          "source": {
+            "kind": "axis",
+            "index": 0,
+            "direction": "positive"
+          }
+        },
+        {
+          "control": "a",
+          "source": {
+            "kind": "button",
+            "index": 0
+          }
+        },
+        {
+          "control": "b",
+          "source": {
+            "kind": "button",
+            "index": 1
+          }
+        },
+        {
+          "control": "x",
+          "source": {
+            "kind": "button",
+            "index": 2
+          }
+        },
+        {
+          "control": "y",
+          "source": {
+            "kind": "button",
+            "index": 3
+          }
+        },
+        {
+          "control": "l1",
+          "source": {
+            "kind": "button",
+            "index": 4
+          }
+        },
+        {
+          "control": "r1",
+          "source": {
+            "kind": "button",
+            "index": 5
+          }
+        },
+        {
+          "control": "l2",
+          "source": {
+            "kind": "button",
+            "index": 6
+          }
+        },
+        {
+          "control": "r2",
+          "source": {
+            "kind": "button",
+            "index": 7
+          }
+        },
+        {
+          "control": "select",
+          "source": {
+            "kind": "button",
+            "index": 8
+          }
+        },
+        {
+          "control": "start",
+          "source": {
+            "kind": "button",
+            "index": 9
+          }
+        },
+        {
+          "control": "l3",
+          "source": {
+            "kind": "button",
+            "index": 10
+          }
+        },
+        {
+          "control": "r3",
+          "source": {
+            "kind": "button",
+            "index": 11
+          }
+        }
+      ]
+    }
+  ]
+}

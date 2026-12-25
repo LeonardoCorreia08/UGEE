@@ -20,6 +20,7 @@ use ugee_apply::{apply_gamelist_draft, ApplyOptions};
 use ugee_audit::{audit_catalog, AuditOptions};
 use ugee_emulator::EmulatorProfileCatalog;
 use ugee_input::InputProfileCatalog;
+use ugee_binary::BinaryInspector;
 
 fn main() {
     if let Err(error) = run() {
@@ -50,6 +51,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         "prepare" => run_prepare(args.collect()),
         "emulators" => run_emulators(args.collect()),
         "input-check" => run_input_check(args.collect()),
+        "binary" => run_binary(args.collect()),
         other => {
             print_usage();
             Err(invalid_input(format!("comando desconhecido: {other}")))
@@ -106,6 +108,76 @@ fn run_platforms(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
         write_json(&output_path, &catalog)?;
     }
 
+    Ok(())
+}
+
+
+fn run_binary(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
+    let mut iter = args.into_iter();
+    let Some(input) = iter.next() else {
+        return Err(invalid_input("informe o caminho do arquivo binário"));
+    };
+
+    let input = PathBuf::from(input);
+    let mut json_output: Option<PathBuf> = None;
+
+    while let Some(argument) = iter.next() {
+        match argument.to_string_lossy().as_ref() {
+            "--json" => {
+                let Some(path) = iter.next() else {
+                    return Err(invalid_input("informe o caminho depois de --json"));
+                };
+                json_output = Some(PathBuf::from(path));
+            }
+            other => return Err(invalid_input(format!("argumento não reconhecido: {other}"))),
+        }
+    }
+
+    let report = BinaryInspector::inspect_file(&input)?;
+    let identification = &report.identification;
+
+    println!("UGEE — inspeção binária somente de leitura");
+    println!("Arquivo: {}", report.path);
+    println!("Tamanho: {} bytes", report.file_size_bytes);
+    println!("Formato: {}", identification.format.label());
+    println!("Família: {:?}", identification.family);
+    println!("Confiança: {:?}", identification.confidence);
+    println!("Método: {:?}", identification.method);
+    println!(
+        "Arquitetura: {}",
+        identification.architecture.map(|value| format!("{value:?}")).unwrap_or_else(|| "não identificada".to_owned())
+    );
+    println!(
+        "Endianness: {}",
+        identification.endianness.map(|value| format!("{value:?}")).unwrap_or_else(|| "não identificada".to_owned())
+    );
+    println!("SHA-256: {}", report.sha256);
+
+    if !identification.evidence.is_empty() {
+        println!("Evidências:");
+        for evidence in &identification.evidence {
+            println!("  - {}", evidence.description);
+            if let Some(offset) = evidence.offset {
+                println!("    Offset: 0x{offset:X}");
+            }
+            if let Some(signature) = &evidence.matched_bytes_hex {
+                println!("    Bytes: {signature}");
+            }
+        }
+    }
+
+    for note in &identification.notes {
+        println!("Nota: {note}");
+    }
+    for warning in &report.warnings {
+        println!("Aviso: {warning}");
+    }
+
+    if let Some(output_path) = json_output {
+        write_json(&output_path, &report)?;
+    }
+
+    println!("Arquivo de origem não foi modificado nem executado.");
     Ok(())
 }
 
@@ -1159,6 +1231,6 @@ fn invalid_input(message: impl Into<String>) -> Box<dyn Error> {
 fn print_usage() {
     eprintln!(
         "Uso:\n  ugee-inspect platforms <es_systems.cfg> [--json <saida.json>]\n  ugee-inspect settings <es_settings.cfg> --systems <es_systems.cfg> [--json <saida.json>]\n  ugee-inspect games <gamelist.xml> --platform <id> --systems <es_systems.cfg> [--json <saida.json>]\n  ugee-inspect media <gamelist.xml> --platform <id> --systems <es_systems.cfg> [--base <diretorio>] [--json <saida.json>]
-  ugee-inspect audit <gamelist.xml> --platform <id> [--base <diretorio>] [--skip-game-paths] [--skip-media] [--json <relatorio.json>]\n  ugee-inspect scan <es_systems.cfg> --platform <id> [--platform-key <chave>] --root <diretorio> [--recursive] [--max-depth <n>] [--include-hidden] [--json <saida.json>]\n  ugee-inspect reconcile <gamelist.xml> <scan.json> [--case-sensitive] [--json <saida.json>]\n  ugee-inspect draft <gamelist.xml> <scan.json> --output <gamelist.proposta.xml> [--case-sensitive] [--drop-missing] --json <resumo.json>\n  ugee-inspect apply <gamelist.xml> <proposta.xml> <resumo.json> [--backup <backup.xml>]\n  ugee-inspect plan <es_systems.cfg> <gamelist.xml> --platform <id> [--platform-key <chave>] --rom <caminho> --emulator <id> [--core <id>] [--json <saida.json>]\n  ugee-inspect prepare <plano.json> [--set PLACEHOLDER=VALOR]... [--json <saida.json>]\n  ugee-inspect emulators <perfis-emuladores.json> [--json <saida.json>]\n  ugee-inspect input-check <perfis-controle.json> [--json <saida.json>]"
+  ugee-inspect audit <gamelist.xml> --platform <id> [--base <diretorio>] [--skip-game-paths] [--skip-media] [--json <relatorio.json>]\n  ugee-inspect scan <es_systems.cfg> --platform <id> [--platform-key <chave>] --root <diretorio> [--recursive] [--max-depth <n>] [--include-hidden] [--json <saida.json>]\n  ugee-inspect reconcile <gamelist.xml> <scan.json> [--case-sensitive] [--json <saida.json>]\n  ugee-inspect draft <gamelist.xml> <scan.json> --output <gamelist.proposta.xml> [--case-sensitive] [--drop-missing] --json <resumo.json>\n  ugee-inspect apply <gamelist.xml> <proposta.xml> <resumo.json> [--backup <backup.xml>]\n  ugee-inspect plan <es_systems.cfg> <gamelist.xml> --platform <id> [--platform-key <chave>] --rom <caminho> --emulator <id> [--core <id>] [--json <saida.json>]\n  ugee-inspect prepare <plano.json> [--set PLACEHOLDER=VALOR]... [--json <saida.json>]\n  ugee-inspect emulators <perfis-emuladores.json> [--json <saida.json>]\n  ugee-inspect input-check <perfis-controle.json> [--json <saida.json>]\n  ugee-inspect binary <arquivo> [--json <relatorio.json>]"
     );
 }

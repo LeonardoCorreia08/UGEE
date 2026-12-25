@@ -22,6 +22,7 @@ members = [
     "crates/ugee-audit",
     "crates/ugee-emulator",
     "crates/ugee-input",
+    "crates/ugee-binary",
     "crates/ugee-inspect",
 ]
 

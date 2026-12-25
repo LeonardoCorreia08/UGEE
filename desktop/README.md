@@ -136,3 +136,24 @@ completa deve ser confirmada no Windows com o toolchain MSVC e WebView2.
 - Nenhuma ROM é modificada;
 - Nenhum emulador é iniciado;
 - Não há reprodução de vídeo nem empacotamento de produção nesta etapa.
+
+
+## Etapa 24 — Preparação de execução
+
+Ao selecionar um jogo, a interface apresenta os emuladores associados à plataforma que vieram do `es_systems.cfg`. Quando a associação define núcleos (cores), um deles precisa ser escolhido.
+
+O botão **Preparar plano** chama o comando Tauri `build_launch_preview`. O backend recarrega a gamelist pelo núcleo `ugee-core` e chama `UgeeCore::plan_launch`, retornando os placeholders resolvidos, as pendências de runtime e os avisos.
+
+**Esta etapa não inicia o emulador.** Nenhum processo é criado e o template não é executado como shell. A próxima etapa poderá preparar os argumentos e integrar o ciclo de sessão, mantendo a confirmação explícita antes de iniciar qualquer processo.
+
+
+## Fechamento do Bloco 2 — Desktop e integração
+
+O desktop integra agora preparação e execução explícita de emuladores, gerência de sessões, persistência de favoritos/recentes, perfis de controle, navegação por teclado/Gamepad API e prévias locais de imagem/vídeo.
+
+Para executar em desenvolvimento: use `UGEE.bat` na raiz.  
+Para gerar os instaladores Windows: use `UGEE_RELEASE.bat` na raiz.
+
+Perfis de controle: copie `config/input_profiles.example.json` para `config/input_profiles.json` e ajuste o arquivo ao seu dispositivo. Não coloque ROMs, mídias raspadas ou CFGs locais no Git.
+
+O bloco é considerado implementado no código, mas a validação final de execução e empacotamento deve ser feita no Windows de destino.
