@@ -22,9 +22,9 @@ fn referenced_values(op: &IrOp) -> Vec<u32> {
         | IrOp::Unary { value, .. }
         | IrOp::BranchIndirect { target: value }
         | IrOp::CallIndirect { target: value } => vec![*value],
-        IrOp::Shl { value, amount }
-        | IrOp::Shr { value, amount }
-        | IrOp::Sar { value, amount } => vec![*value, *amount],
+        IrOp::Shl { value, amount } | IrOp::Shr { value, amount } | IrOp::Sar { value, amount } => {
+            vec![*value, *amount]
+        }
         IrOp::Add { lhs, rhs }
         | IrOp::Sub { lhs, rhs }
         | IrOp::And { lhs, rhs }
@@ -34,7 +34,9 @@ fn referenced_values(op: &IrOp) -> Vec<u32> {
         | IrOp::CompareCondition { lhs, rhs, .. }
         | IrOp::Mul { lhs, rhs }
         | IrOp::Div { lhs, rhs } => vec![*lhs, *rhs],
-        IrOp::Alu { lhs, rhs, carry_in, .. } => {
+        IrOp::Alu {
+            lhs, rhs, carry_in, ..
+        } => {
             let mut values = vec![*lhs, *rhs];
             if let Some(id) = carry_in {
                 values.push(*id);
@@ -135,25 +137,46 @@ pub fn validate_ir(function: &IrFunction) -> Result<(), RecompilerError> {
                     )));
                 }
             }
-            IrOp::Shl { value: source, amount }
-            | IrOp::Shr { value: source, amount }
-            | IrOp::Sar { value: source, amount } => {
+            IrOp::Shl {
+                value: source,
+                amount,
+            }
+            | IrOp::Shr {
+                value: source,
+                amount,
+            }
+            | IrOp::Sar {
+                value: source,
+                amount,
+            } => {
                 let amount_type = operand_type(amount)?;
                 if operand_type(source)? != ty
-                    || !matches!(amount_type, IrType::I8 | IrType::I16 | IrType::I32 | IrType::I64)
+                    || !matches!(
+                        amount_type,
+                        IrType::I8 | IrType::I16 | IrType::I32 | IrType::I64
+                    )
                 {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "operação de deslocamento em %{} exige fonte do tipo de resultado e quantidade inteira", value.id
+                        "operação de deslocamento em %{} exige fonte do tipo de resultado e quantidade inteira",
+                        value.id
                     )));
                 }
             }
-            IrOp::Unary { operation, value: source } => {
+            IrOp::Unary {
+                operation,
+                value: source,
+            } => {
                 let source_type = operand_type(source)?;
                 let valid = match operation.as_str() {
                     "not" | "neg" => source_type == ty,
                     "zext8" => source_type == IrType::I1 && ty == IrType::I8,
                     "zext16" => matches!(source_type, IrType::I1 | IrType::I8) && ty == IrType::I16,
-                    "zext32" => source_type == IrType::I1 && ty == IrType::I32,
+                    "zext32" => {
+                        (source_type == IrType::I1 && ty == IrType::I32)
+                            || (source_type == IrType::I32 && ty == IrType::I64)
+                    }
+                    "sext32" => source_type == IrType::I32 && ty == IrType::I64,
+                    "trunc32" => source_type == IrType::I64 && ty == IrType::I32,
                     "sext8" | "sext16" => source_type == IrType::I32 && ty == IrType::I32,
                     _ => false,
                 };
@@ -167,24 +190,42 @@ pub fn validate_ir(function: &IrFunction) -> Result<(), RecompilerError> {
             IrOp::Compare { lhs, rhs } => {
                 if ty != IrType::I1 || operand_type(lhs)? != operand_type(rhs)? {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "comparação em %{} exige operandos do mesmo tipo e resultado I1", value.id
+                        "comparação em %{} exige operandos do mesmo tipo e resultado I1",
+                        value.id
                     )));
                 }
             }
-            IrOp::CompareCondition { condition, lhs, rhs } => {
+            IrOp::CompareCondition {
+                condition,
+                lhs,
+                rhs,
+            } => {
                 if ty != IrType::I1
                     || operand_type(lhs)? != operand_type(rhs)?
-                    || !matches!(condition.as_str(), "eq" | "ne" | "signed_lt" | "signed_gt" | "signed_le" | "signed_ge" | "unsigned_lt" | "unsigned_gt" | "unsigned_le" | "unsigned_ge")
+                    || !matches!(
+                        condition.as_str(),
+                        "eq" | "ne"
+                            | "signed_lt"
+                            | "signed_gt"
+                            | "signed_le"
+                            | "signed_ge"
+                            | "unsigned_lt"
+                            | "unsigned_gt"
+                            | "unsigned_le"
+                            | "unsigned_ge"
+                    )
                 {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "comparação condicionada em %{} possui condição, operandos ou resultado inválidos", value.id
+                        "comparação condicionada em %{} possui condição, operandos ou resultado inválidos",
+                        value.id
                     )));
                 }
             }
             IrOp::BranchIf { condition, .. } => {
                 if operand_type(condition)? != IrType::I1 {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "condição do BranchIf %{} não possui tipo I1", condition
+                        "condição do BranchIf %{} não possui tipo I1",
+                        condition
                     )));
                 }
             }
@@ -194,47 +235,69 @@ pub fn validate_ir(function: &IrFunction) -> Result<(), RecompilerError> {
                     || !is_address_type(operand_type(address)?)
                 {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "tipo/endereço incompatível com carga de {bits} bits em %{}", value.id
+                        "tipo/endereço incompatível com carga de {bits} bits em %{}",
+                        value.id
                     )));
                 }
             }
-            IrOp::Store { address, value: stored, bits } => {
+            IrOp::Store {
+                address,
+                value: stored,
+                bits,
+            } => {
                 if !matches!(*bits, 8 | 16 | 32 | 64)
                     || !is_address_type(operand_type(address)?)
                     || operand_type(stored)?.bit_width() < *bits
                 {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "valor/endereço incompatível com armazenamento de {bits} bits em %{}", value.id
+                        "valor/endereço incompatível com armazenamento de {bits} bits em %{}",
+                        value.id
                     )));
                 }
             }
-            IrOp::SetNzFlags { value: source, bits } => {
-                if !matches!(*bits, 8 | 16 | 32)
-                    || operand_type(source)?.bit_width() < *bits
-                {
+            IrOp::SetNzFlags {
+                value: source,
+                bits,
+            } => {
+                if !matches!(*bits, 8 | 16 | 32) || operand_type(source)?.bit_width() < *bits {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "fonte %{} incompatível com atualização N/Z de {bits} bits em %{}", source, value.id
+                        "fonte %{} incompatível com atualização N/Z de {bits} bits em %{}",
+                        source, value.id
                     )));
                 }
             }
             IrOp::WriteFlag { value: source, .. } => {
                 if operand_type(source)? != IrType::I1 {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "valor de escrita de flag %{} deve ser I1", source
+                        "valor de escrita de flag %{} deve ser I1",
+                        source
                     )));
                 }
             }
-            IrOp::Alu { operation, lhs, rhs, width, carry_in, .. } => {
+            IrOp::Alu {
+                operation,
+                lhs,
+                rhs,
+                width,
+                carry_in,
+                ..
+            } => {
                 let expected = match *width {
                     8 => IrType::I8,
                     16 => IrType::I16,
-                    _ => return Err(RecompilerError::InvalidFormat(format!(
-                        "largura ALU inválida na IR: {width}"
-                    ))),
+                    _ => {
+                        return Err(RecompilerError::InvalidFormat(format!(
+                            "largura ALU inválida na IR: {width}"
+                        )));
+                    }
                 };
-                if ty != expected || operand_type(lhs)? != expected || operand_type(rhs)? != expected {
+                if ty != expected
+                    || operand_type(lhs)? != expected
+                    || operand_type(rhs)? != expected
+                {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "operandos/resultado da ALU em %{} devem possuir tipo {:?}", value.id, expected
+                        "operandos/resultado da ALU em %{} devem possuir tipo {:?}",
+                        value.id, expected
                     )));
                 }
                 if !matches!(operation.as_str(), "ADC" | "SBC" | "CMP") {
@@ -247,7 +310,8 @@ pub fn validate_ir(function: &IrFunction) -> Result<(), RecompilerError> {
                     ("CMP", None) => {}
                     ("ADC" | "SBC", Some(source)) => {
                         return Err(RecompilerError::InvalidFormat(format!(
-                            "carry_in %{} da ALU deve ser I1", source
+                            "carry_in %{} da ALU deve ser I1",
+                            source
                         )));
                     }
                     _ => {
@@ -260,7 +324,8 @@ pub fn validate_ir(function: &IrFunction) -> Result<(), RecompilerError> {
             IrOp::BranchIndirect { target } | IrOp::CallIndirect { target } => {
                 if !is_address_type(operand_type(target)?) {
                     return Err(RecompilerError::InvalidFormat(format!(
-                        "destino indireto %{} não é um tipo de endereço", target
+                        "destino indireto %{} não é um tipo de endereço",
+                        target
                     )));
                 }
             }
@@ -307,7 +372,9 @@ fn fold_value(
     let get = |id: &u32| constants.get(id).copied();
     match op {
         IrOp::Const { value } => Some(*value),
-        IrOp::Add { lhs, rhs } => get(lhs)?.checked_add(get(rhs)?).or_else(|| Some(get(lhs)?.wrapping_add(get(rhs)?))),
+        IrOp::Add { lhs, rhs } => get(lhs)?
+            .checked_add(get(rhs)?)
+            .or_else(|| Some(get(lhs)?.wrapping_add(get(rhs)?))),
         IrOp::Sub { lhs, rhs } => Some(get(lhs)?.wrapping_sub(get(rhs)?)),
         IrOp::And { lhs, rhs } => Some(get(lhs)? & get(rhs)?),
         IrOp::Or { lhs, rhs } => Some(get(lhs)? | get(rhs)?),
@@ -361,13 +428,23 @@ fn fold_value(
                     IrType::I1 => (source as u8 & 1) as i64,
                     _ => (source as u8) as i64,
                 }),
-                "zext32" => Some((source as u32 & 1) as i64),
+                "zext32" => Some(match types.get(value).copied().unwrap_or(IrType::I1) {
+                    IrType::I1 => (source as u32 & 1) as i64,
+                    IrType::I32 => (source as u32) as i64,
+                    _ => return None,
+                }),
+                "sext32" => Some((source as i32) as i64),
+                "trunc32" => Some((source as u32 as i32) as i64),
                 "sext8" => Some((source as i8) as i64),
                 "sext16" => Some((source as i16) as i64),
                 _ => None,
             }
         }
-        IrOp::CompareCondition { condition, lhs, rhs } => {
+        IrOp::CompareCondition {
+            condition,
+            lhs,
+            rhs,
+        } => {
             let left = get(lhs)?;
             let right = get(rhs)?;
             let ty = types.get(lhs).copied().unwrap_or(IrType::I64);
@@ -392,28 +469,33 @@ fn fold_value(
 }
 
 fn eliminate_dead_values(function: &mut IrFunction, stats: &mut OptimizationStats) {
-    let by_id: HashMap<u32, &crate::model::IrValue> =
-        function.values.iter().map(|value| (value.id, value)).collect();
+    let by_id: HashMap<u32, &crate::model::IrValue> = function
+        .values
+        .iter()
+        .map(|value| (value.id, value))
+        .collect();
     let mut live = HashSet::new();
     let mut pending: Vec<u32> = function
         .values
         .iter()
-        .filter(|value| matches!(
-            value.op,
-            IrOp::WriteRegister { .. }
-                | IrOp::WriteFlag { .. }
-                | IrOp::SetNzFlags { .. }
-                | IrOp::Alu { .. }
-                | IrOp::Load { .. }
-                | IrOp::Store { .. }
-                | IrOp::Branch { .. }
-                | IrOp::BranchIf { .. }
-                | IrOp::BranchIndirect { .. }
-                | IrOp::CallIndirect { .. }
-                | IrOp::Call { .. }
-                | IrOp::Return
-                | IrOp::Unsupported { .. }
-        ))
+        .filter(|value| {
+            matches!(
+                value.op,
+                IrOp::WriteRegister { .. }
+                    | IrOp::WriteFlag { .. }
+                    | IrOp::SetNzFlags { .. }
+                    | IrOp::Alu { .. }
+                    | IrOp::Load { .. }
+                    | IrOp::Store { .. }
+                    | IrOp::Branch { .. }
+                    | IrOp::BranchIf { .. }
+                    | IrOp::BranchIndirect { .. }
+                    | IrOp::CallIndirect { .. }
+                    | IrOp::Call { .. }
+                    | IrOp::Return
+                    | IrOp::Unsupported { .. }
+            )
+        })
         .map(|value| value.id)
         .collect();
 
@@ -433,7 +515,9 @@ fn eliminate_dead_values(function: &mut IrFunction, stats: &mut OptimizationStat
         .iter()
         .filter(|value| matches!(value.op, IrOp::Nop))
         .count();
-    function.values.retain(|value| live.contains(&value.id) && !matches!(value.op, IrOp::Nop));
+    function
+        .values
+        .retain(|value| live.contains(&value.id) && !matches!(value.op, IrOp::Nop));
     stats.no_ops_removed += no_ops;
     stats.dead_values_removed += before.saturating_sub(function.values.len() + no_ops);
 }
@@ -442,8 +526,11 @@ pub fn optimize_ir(function: &mut IrFunction) -> Result<OptimizationStats, Recom
     validate_ir(function)?;
     let mut stats = OptimizationStats::default();
     let mut constants: BTreeMap<u32, i64> = BTreeMap::new();
-    let value_types: HashMap<u32, IrType> =
-        function.values.iter().map(|value| (value.id, value.ty)).collect();
+    let value_types: HashMap<u32, IrType> = function
+        .values
+        .iter()
+        .map(|value| (value.id, value.ty))
+        .collect();
 
     for value in &mut function.values {
         let old = value.op.clone();
@@ -459,15 +546,21 @@ pub fn optimize_ir(function: &mut IrFunction) -> Result<OptimizationStats, Recom
 
     for value in &mut function.values {
         let branch = match &value.op {
-            IrOp::BranchIf { condition, target, fallthrough } => {
-                Some((*condition, *target, *fallthrough))
-            }
+            IrOp::BranchIf {
+                condition,
+                target,
+                fallthrough,
+            } => Some((*condition, *target, *fallthrough)),
             _ => None,
         };
         if let Some((condition, target, fallthrough)) = branch {
             if let Some(condition_value) = constants.get(&condition) {
                 value.op = IrOp::Branch {
-                    target: if *condition_value != 0 { target } else { fallthrough },
+                    target: if *condition_value != 0 {
+                        target
+                    } else {
+                        fallthrough
+                    },
                 };
                 stats.branches_simplified += 1;
             }
@@ -482,6 +575,68 @@ pub fn optimize_ir(function: &mut IrFunction) -> Result<OptimizationStats, Recom
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validates_and_folds_mips_32_to_64_bit_extensions() {
+        let mut function = IrFunction {
+            name: "mips_multiply_extensions".into(),
+            entry: 0x8001_0000,
+            fallthrough_pc: 0x8001_0004,
+            values: vec![
+                crate::model::IrValue {
+                    id: 1,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: -1 },
+                },
+                crate::model::IrValue {
+                    id: 2,
+                    ty: IrType::I64,
+                    op: IrOp::Unary {
+                        operation: "sext32".into(),
+                        value: 1,
+                    },
+                },
+                crate::model::IrValue {
+                    id: 3,
+                    ty: IrType::I64,
+                    op: IrOp::Unary {
+                        operation: "zext32".into(),
+                        value: 1,
+                    },
+                },
+                crate::model::IrValue {
+                    id: 4,
+                    ty: IrType::I64,
+                    op: IrOp::Mul { lhs: 2, rhs: 3 },
+                },
+                crate::model::IrValue {
+                    id: 5,
+                    ty: IrType::I1,
+                    op: IrOp::WriteRegister {
+                        register: "LO".into(),
+                        value: 4,
+                    },
+                },
+            ],
+            block_ids: vec![0],
+            warnings: vec![],
+        };
+        validate_ir(&function).expect("extensões MIPS válidas");
+        let stats = optimize_ir(&mut function).expect("otimização de extensões MIPS");
+        assert!(stats.constants_folded >= 3);
+        // Os valores intermediários %2 e %3 são removidos pelo DCE após a
+        // multiplicação ser dobrada. O produto final preserva ambas as
+        // semânticas: sext32(-1) * zext32(0xFFFF_FFFF).
+        assert!(function.values.iter().any(|value| {
+            value.id == 4
+                && matches!(
+                    &value.op,
+                    IrOp::Const {
+                        value: -4_294_967_295
+                    }
+                )
+        }));
+    }
     use crate::model::{IrFunction, IrType, IrValue};
 
     fn function(name: &str, values: Vec<IrValue>) -> IrFunction {
@@ -497,130 +652,408 @@ mod tests {
 
     #[test]
     fn folds_constants_and_resolves_constant_branch() {
-        let mut f = function("test", vec![
-            IrValue { id: 1, ty: IrType::I32, op: IrOp::Const { value: 2 } },
-            IrValue { id: 2, ty: IrType::I32, op: IrOp::Const { value: 3 } },
-            IrValue { id: 3, ty: IrType::I32, op: IrOp::Add { lhs: 1, rhs: 2 } },
-            IrValue { id: 4, ty: IrType::I1, op: IrOp::Const { value: 1 } },
-            IrValue { id: 5, ty: IrType::I1, op: IrOp::BranchIf { condition: 4, target: 0x2000, fallthrough: 0x1002 } },
-            IrValue { id: 6, ty: IrType::I1, op: IrOp::WriteRegister { register: "r8".into(), value: 3 } },
-        ]);
+        let mut f = function(
+            "test",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 2 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 3 },
+                },
+                IrValue {
+                    id: 3,
+                    ty: IrType::I32,
+                    op: IrOp::Add { lhs: 1, rhs: 2 },
+                },
+                IrValue {
+                    id: 4,
+                    ty: IrType::I1,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 5,
+                    ty: IrType::I1,
+                    op: IrOp::BranchIf {
+                        condition: 4,
+                        target: 0x2000,
+                        fallthrough: 0x1002,
+                    },
+                },
+                IrValue {
+                    id: 6,
+                    ty: IrType::I1,
+                    op: IrOp::WriteRegister {
+                        register: "r8".into(),
+                        value: 3,
+                    },
+                },
+            ],
+        );
         let stats = optimize_ir(&mut f).unwrap();
         assert_eq!(stats.constants_folded, 1);
         assert_eq!(stats.branches_simplified, 1);
-        assert!(f.values.iter().any(|value| value.id == 3 && value.op == (IrOp::Const { value: 5 })));
-        assert!(f.values.iter().any(|value| value.id == 5 && value.op == (IrOp::Branch { target: 0x2000 })));
+        assert!(
+            f.values
+                .iter()
+                .any(|value| value.id == 3 && value.op == (IrOp::Const { value: 5 }))
+        );
+        assert!(
+            f.values
+                .iter()
+                .any(|value| value.id == 5 && value.op == (IrOp::Branch { target: 0x2000 }))
+        );
     }
 
     #[test]
     fn folds_unsigned_i32_comparison_using_guest_width() {
-        let mut f = function("unsigned_i32", vec![
-            IrValue { id: 1, ty: IrType::I32, op: IrOp::Const { value: -1 } },
-            IrValue { id: 2, ty: IrType::I32, op: IrOp::Const { value: 1 } },
-            IrValue { id: 3, ty: IrType::I1, op: IrOp::CompareCondition { condition: "unsigned_gt".into(), lhs: 1, rhs: 2 } },
-            IrValue { id: 4, ty: IrType::I1, op: IrOp::WriteFlag { flag: "C".into(), value: 3 } },
-        ]);
+        let mut f = function(
+            "unsigned_i32",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: -1 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 3,
+                    ty: IrType::I1,
+                    op: IrOp::CompareCondition {
+                        condition: "unsigned_gt".into(),
+                        lhs: 1,
+                        rhs: 2,
+                    },
+                },
+                IrValue {
+                    id: 4,
+                    ty: IrType::I1,
+                    op: IrOp::WriteFlag {
+                        flag: "C".into(),
+                        value: 3,
+                    },
+                },
+            ],
+        );
         optimize_ir(&mut f).unwrap();
-        assert!(f.values.iter().any(|value| value.id == 3 && value.op == (IrOp::Const { value: 1 })));
+        assert!(
+            f.values
+                .iter()
+                .any(|value| value.id == 3 && value.op == (IrOp::Const { value: 1 }))
+        );
     }
 
     #[test]
     fn removes_dead_values_and_nops_but_keeps_effects() {
-        let mut f = function("dce", vec![
-            IrValue { id: 1, ty: IrType::I32, op: IrOp::Const { value: 99 } },
-            IrValue { id: 2, ty: IrType::I1, op: IrOp::Nop },
-            IrValue { id: 3, ty: IrType::I32, op: IrOp::Const { value: 7 } },
-            IrValue { id: 4, ty: IrType::I1, op: IrOp::WriteRegister { register: "r8".into(), value: 3 } },
-        ]);
+        let mut f = function(
+            "dce",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 99 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I1,
+                    op: IrOp::Nop,
+                },
+                IrValue {
+                    id: 3,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 7 },
+                },
+                IrValue {
+                    id: 4,
+                    ty: IrType::I1,
+                    op: IrOp::WriteRegister {
+                        register: "r8".into(),
+                        value: 3,
+                    },
+                },
+            ],
+        );
         let stats = optimize_ir(&mut f).unwrap();
         assert_eq!(stats.no_ops_removed, 1);
         assert_eq!(stats.dead_values_removed, 1);
-        assert_eq!(f.values.iter().map(|value| value.id).collect::<Vec<_>>(), vec![3, 4]);
+        assert_eq!(
+            f.values.iter().map(|value| value.id).collect::<Vec<_>>(),
+            vec![3, 4]
+        );
     }
 
     #[test]
     fn rejects_use_before_definition() {
-        let f = function("bad", vec![
-            IrValue { id: 1, ty: IrType::I32, op: IrOp::Add { lhs: 2, rhs: 2 } },
-        ]);
+        let f = function(
+            "bad",
+            vec![IrValue {
+                id: 1,
+                ty: IrType::I32,
+                op: IrOp::Add { lhs: 2, rhs: 2 },
+            }],
+        );
         assert!(validate_ir(&f).is_err());
     }
 
     #[test]
     fn rejects_non_boolean_branch_condition() {
-        let f = function("invalid_condition", vec![
-            IrValue { id: 1, ty: IrType::I32, op: IrOp::Const { value: 1 } },
-            IrValue { id: 2, ty: IrType::I1, op: IrOp::BranchIf { condition: 1, target: 8, fallthrough: 4 } },
-        ]);
+        let f = function(
+            "invalid_condition",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I1,
+                    op: IrOp::BranchIf {
+                        condition: 1,
+                        target: 8,
+                        fallthrough: 4,
+                    },
+                },
+            ],
+        );
         assert!(validate_ir(&f).unwrap_err().to_string().contains("tipo I1"));
     }
 
     #[test]
     fn rejects_flag_write_from_non_boolean_value() {
-        let f = function("bad_flag", vec![
-            IrValue { id: 1, ty: IrType::I8, op: IrOp::Const { value: 1 } },
-            IrValue { id: 2, ty: IrType::I1, op: IrOp::WriteFlag { flag: "C".into(), value: 1 } },
-        ]);
-        assert!(validate_ir(&f).unwrap_err().to_string().contains("deve ser I1"));
+        let f = function(
+            "bad_flag",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I8,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I1,
+                    op: IrOp::WriteFlag {
+                        flag: "C".into(),
+                        value: 1,
+                    },
+                },
+            ],
+        );
+        assert!(
+            validate_ir(&f)
+                .unwrap_err()
+                .to_string()
+                .contains("deve ser I1")
+        );
     }
 
     #[test]
     fn rejects_set_nz_when_source_is_narrower_than_declared_width() {
-        let f = function("bad_nz", vec![
-            IrValue { id: 1, ty: IrType::I8, op: IrOp::Const { value: 1 } },
-            IrValue { id: 2, ty: IrType::I1, op: IrOp::SetNzFlags { value: 1, bits: 16 } },
-        ]);
-        assert!(validate_ir(&f).unwrap_err().to_string().contains("atualização N/Z"));
+        let f = function(
+            "bad_nz",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I8,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I1,
+                    op: IrOp::SetNzFlags { value: 1, bits: 16 },
+                },
+            ],
+        );
+        assert!(
+            validate_ir(&f)
+                .unwrap_err()
+                .to_string()
+                .contains("atualização N/Z")
+        );
     }
 
     #[test]
     fn rejects_load_wider_than_its_ir_result_type() {
-        let f = function("invalid_load", vec![
-            IrValue { id: 1, ty: IrType::I32, op: IrOp::Const { value: 0 } },
-            IrValue { id: 2, ty: IrType::I8, op: IrOp::Load { address: 1, bits: 16 } },
-        ]);
-        assert!(validate_ir(&f).unwrap_err().to_string().contains("incompatível"));
+        let f = function(
+            "invalid_load",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 0 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I8,
+                    op: IrOp::Load {
+                        address: 1,
+                        bits: 16,
+                    },
+                },
+            ],
+        );
+        assert!(
+            validate_ir(&f)
+                .unwrap_err()
+                .to_string()
+                .contains("incompatível")
+        );
     }
 
     #[test]
     fn rejects_mixed_width_arithmetic() {
-        let f = function("mixed_width", vec![
-            IrValue { id: 1, ty: IrType::I8, op: IrOp::Const { value: 1 } },
-            IrValue { id: 2, ty: IrType::I16, op: IrOp::Const { value: 2 } },
-            IrValue { id: 3, ty: IrType::I16, op: IrOp::Add { lhs: 1, rhs: 2 } },
-        ]);
-        assert!(validate_ir(&f).unwrap_err().to_string().contains("mesmo tipo"));
+        let f = function(
+            "mixed_width",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I8,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I16,
+                    op: IrOp::Const { value: 2 },
+                },
+                IrValue {
+                    id: 3,
+                    ty: IrType::I16,
+                    op: IrOp::Add { lhs: 1, rhs: 2 },
+                },
+            ],
+        );
+        assert!(
+            validate_ir(&f)
+                .unwrap_err()
+                .to_string()
+                .contains("mesmo tipo")
+        );
     }
     #[test]
     fn shift_amount_is_a_validated_ssa_dependency() {
-        let missing_amount = function("missing_shift_amount", vec![
-            IrValue { id: 1, ty: IrType::I32, op: IrOp::Const { value: 1 } },
-            IrValue { id: 2, ty: IrType::I32, op: IrOp::Shl { value: 1, amount: 3 } },
-        ]);
-        assert!(validate_ir(&missing_amount).unwrap_err().to_string().contains("usado antes"));
+        let missing_amount = function(
+            "missing_shift_amount",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I32,
+                    op: IrOp::Shl {
+                        value: 1,
+                        amount: 3,
+                    },
+                },
+            ],
+        );
+        assert!(
+            validate_ir(&missing_amount)
+                .unwrap_err()
+                .to_string()
+                .contains("usado antes")
+        );
 
-        let invalid_amount_type = function("invalid_shift_amount", vec![
-            IrValue { id: 1, ty: IrType::I32, op: IrOp::Const { value: 1 } },
-            IrValue { id: 2, ty: IrType::I1, op: IrOp::Const { value: 1 } },
-            IrValue { id: 3, ty: IrType::I32, op: IrOp::Shl { value: 1, amount: 2 } },
-        ]);
-        assert!(validate_ir(&invalid_amount_type).unwrap_err().to_string().contains("quantidade inteira"));
+        let invalid_amount_type = function(
+            "invalid_shift_amount",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I1,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 3,
+                    ty: IrType::I32,
+                    op: IrOp::Shl {
+                        value: 1,
+                        amount: 2,
+                    },
+                },
+            ],
+        );
+        assert!(
+            validate_ir(&invalid_amount_type)
+                .unwrap_err()
+                .to_string()
+                .contains("quantidade inteira")
+        );
     }
 
     #[test]
     fn keeps_alu_and_memory_reads_as_observable_operations() {
-        let mut f = function("observable_ops", vec![
-            IrValue { id: 1, ty: IrType::I8, op: IrOp::Const { value: 4 } },
-            IrValue { id: 2, ty: IrType::I8, op: IrOp::Const { value: 5 } },
-            IrValue { id: 3, ty: IrType::I1, op: IrOp::Const { value: 1 } },
-            IrValue { id: 4, ty: IrType::I8, op: IrOp::Alu { operation: "ADC".into(), lhs: 1, rhs: 2, width: 8, carry_in: Some(3), decimal: false } },
-            IrValue { id: 5, ty: IrType::I32, op: IrOp::Const { value: 0x2000 } },
-            IrValue { id: 6, ty: IrType::I8, op: IrOp::Load { address: 5, bits: 8 } },
-        ]);
+        let mut f = function(
+            "observable_ops",
+            vec![
+                IrValue {
+                    id: 1,
+                    ty: IrType::I8,
+                    op: IrOp::Const { value: 4 },
+                },
+                IrValue {
+                    id: 2,
+                    ty: IrType::I8,
+                    op: IrOp::Const { value: 5 },
+                },
+                IrValue {
+                    id: 3,
+                    ty: IrType::I1,
+                    op: IrOp::Const { value: 1 },
+                },
+                IrValue {
+                    id: 4,
+                    ty: IrType::I8,
+                    op: IrOp::Alu {
+                        operation: "ADC".into(),
+                        lhs: 1,
+                        rhs: 2,
+                        width: 8,
+                        carry_in: Some(3),
+                        decimal: false,
+                    },
+                },
+                IrValue {
+                    id: 5,
+                    ty: IrType::I32,
+                    op: IrOp::Const { value: 0x2000 },
+                },
+                IrValue {
+                    id: 6,
+                    ty: IrType::I8,
+                    op: IrOp::Load {
+                        address: 5,
+                        bits: 8,
+                    },
+                },
+            ],
+        );
         optimize_ir(&mut f).unwrap();
-        assert!(f.values.iter().any(|value| value.id == 4), "ALU atualiza flags mesmo sem uso do resultado");
-        assert!(f.values.iter().any(|value| value.id == 6), "leitura mapeada pode ter efeitos colaterais");
-        assert!(f.values.iter().any(|value| value.id == 5), "endereço da leitura permanece vivo");
+        assert!(
+            f.values.iter().any(|value| value.id == 4),
+            "ALU atualiza flags mesmo sem uso do resultado"
+        );
+        assert!(
+            f.values.iter().any(|value| value.id == 6),
+            "leitura mapeada pode ter efeitos colaterais"
+        );
+        assert!(
+            f.values.iter().any(|value| value.id == 5),
+            "endereço da leitura permanece vivo"
+        );
     }
-
 }

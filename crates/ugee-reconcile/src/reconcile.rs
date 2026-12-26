@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use ugee_domain::{GameCatalog, GameEntry};
 
 use crate::{
-    EntryMatch, IndexedPath, PathComparison, PathConflict, ReconcileError,
-    ReconcileOptions, ReconcilePlan, ReconcileStats,
+    EntryMatch, IndexedPath, PathComparison, PathConflict, ReconcileError, ReconcileOptions,
+    ReconcilePlan, ReconcileStats,
 };
 
 /// Compara a gamelist existente com o catálogo descoberto pelo scanner.
@@ -79,7 +79,10 @@ pub fn build_reconcile_plan(
                 });
             }
             ([], [scanned_index]) => {
-                added.push(indexed_path(*scanned_index, &scanned.entries[*scanned_index]));
+                added.push(indexed_path(
+                    *scanned_index,
+                    &scanned.entries[*scanned_index],
+                ));
             }
             ([existing_index], []) => {
                 missing.push(indexed_path(
@@ -198,17 +201,9 @@ mod tests {
             game("./same.cue", "Existing name"),
             game("./removed.cue", "Removed"),
         ]);
-        let scanned = catalog(vec![
-            game("same.cue", "same"),
-            game("./new.cue", "new"),
-        ]);
+        let scanned = catalog(vec![game("same.cue", "same"), game("./new.cue", "new")]);
 
-        let plan = build_reconcile_plan(
-            &existing,
-            &scanned,
-            &ReconcileOptions::default(),
-        )
-        .unwrap();
+        let plan = build_reconcile_plan(&existing, &scanned, &ReconcileOptions::default()).unwrap();
 
         assert_eq!(plan.stats.existing_games, 2);
         assert_eq!(plan.stats.scanned_games, 2);
@@ -226,12 +221,7 @@ mod tests {
         let existing = catalog(vec![game("./Panzer.cue", "Panzer")]);
         let scanned = catalog(vec![game("panzer.CUE", "panzer")]);
 
-        let plan = build_reconcile_plan(
-            &existing,
-            &scanned,
-            &ReconcileOptions::default(),
-        )
-        .unwrap();
+        let plan = build_reconcile_plan(&existing, &scanned, &ReconcileOptions::default()).unwrap();
 
         assert_eq!(plan.stats.matched, 1);
         assert_eq!(plan.stats.added, 0);
@@ -261,12 +251,7 @@ mod tests {
         ]);
         let scanned = catalog(vec![game("./same.cue", "Scanned")]);
 
-        let plan = build_reconcile_plan(
-            &existing,
-            &scanned,
-            &ReconcileOptions::default(),
-        )
-        .unwrap();
+        let plan = build_reconcile_plan(&existing, &scanned, &ReconcileOptions::default()).unwrap();
 
         assert_eq!(plan.stats.conflicts, 1);
         assert_eq!(plan.conflicts[0].existing_entries.len(), 2);
@@ -282,12 +267,7 @@ mod tests {
             game("./same.cue", "Second"),
         ]);
 
-        let plan = build_reconcile_plan(
-            &existing,
-            &scanned,
-            &ReconcileOptions::default(),
-        )
-        .unwrap();
+        let plan = build_reconcile_plan(&existing, &scanned, &ReconcileOptions::default()).unwrap();
 
         assert_eq!(plan.stats.conflicts, 1);
         assert_eq!(plan.conflicts[0].scanned_entries.len(), 2);
@@ -295,21 +275,10 @@ mod tests {
 
     #[test]
     fn ignores_folders_in_both_catalogs() {
-        let existing = catalog(vec![
-            folder("./Extras"),
-            game("./one.cue", "One"),
-        ]);
-        let scanned = catalog(vec![
-            folder("./Extras"),
-            game("./one.cue", "One"),
-        ]);
+        let existing = catalog(vec![folder("./Extras"), game("./one.cue", "One")]);
+        let scanned = catalog(vec![folder("./Extras"), game("./one.cue", "One")]);
 
-        let plan = build_reconcile_plan(
-            &existing,
-            &scanned,
-            &ReconcileOptions::default(),
-        )
-        .unwrap();
+        let plan = build_reconcile_plan(&existing, &scanned, &ReconcileOptions::default()).unwrap();
 
         assert_eq!(plan.stats.existing_games, 1);
         assert_eq!(plan.stats.scanned_games, 1);
@@ -323,12 +292,8 @@ mod tests {
         let existing = catalog(vec![game("./one.cue", "One")]);
         let scanned = GameCatalog::new("ps2", vec![game("./one.cue", "One")]);
 
-        let error = build_reconcile_plan(
-            &existing,
-            &scanned,
-            &ReconcileOptions::default(),
-        )
-        .unwrap_err();
+        let error =
+            build_reconcile_plan(&existing, &scanned, &ReconcileOptions::default()).unwrap_err();
 
         assert_eq!(
             error,
@@ -347,12 +312,7 @@ mod tests {
         ]);
         let scanned = catalog(vec![game("./one.cue", "Scanned filename")]);
 
-        let plan = build_reconcile_plan(
-            &existing,
-            &scanned,
-            &ReconcileOptions::default(),
-        )
-        .unwrap();
+        let plan = build_reconcile_plan(&existing, &scanned, &ReconcileOptions::default()).unwrap();
 
         assert_eq!(plan.matched[0].existing_index, 1);
         assert_eq!(plan.matched[0].scanned_index, 0);

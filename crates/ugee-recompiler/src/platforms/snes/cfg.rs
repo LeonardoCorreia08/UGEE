@@ -1,4 +1,7 @@
-use crate::{cfg_core::{build_control_flow_with_rules, ControlFlowRules}, model::{BasicBlock, DecodedInstruction}};
+use crate::{
+    cfg_core::{ControlFlowRules, build_control_flow_with_rules},
+    model::{BasicBlock, DecodedInstruction},
+};
 
 struct SnesRules;
 
@@ -21,7 +24,10 @@ impl ControlFlowRules for SnesRules {
 
     fn is_reference_boundary(&self, instruction: &DecodedInstruction) -> bool {
         !instruction.supported_for_lifting
-            || matches!(instruction.mnemonic.as_str(), "ADC" | "SBC" | "LDA" | "LDX" | "LDY" | "STA" | "STX" | "STY" | "STZ")
+            || matches!(
+                instruction.mnemonic.as_str(),
+                "ADC" | "SBC" | "LDA" | "LDX" | "LDY" | "STA" | "STX" | "STY" | "STZ"
+            )
     }
 }
 

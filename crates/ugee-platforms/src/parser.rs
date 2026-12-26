@@ -10,9 +10,7 @@ pub fn parse_platforms_from_file(
     parse_platforms_from_str(&xml)
 }
 
-pub fn parse_platforms_from_str(
-    xml: &str,
-) -> Result<PlatformCatalog, PlatformImportError> {
+pub fn parse_platforms_from_str(xml: &str) -> Result<PlatformCatalog, PlatformImportError> {
     let document = Document::parse(xml)?;
     let root = document.root_element();
 
@@ -47,7 +45,8 @@ fn parse_platform(
 
     let full_name = child_text(node, "fullname").unwrap_or_else(|| id.clone());
     let manufacturer = optional_text(node, "manufacturer");
-    let release = optional_text(node, "release").filter(|value| !value.eq_ignore_ascii_case("none"));
+    let release =
+        optional_text(node, "release").filter(|value| !value.eq_ignore_ascii_case("none"));
     let hardware = optional_text(node, "hardware");
     let group = optional_text(node, "group");
 
@@ -100,7 +99,10 @@ fn parse_emulators(
         .filter(|node| node.is_element() && node.has_tag_name("emulator"))
         .enumerate()
     {
-        let Some(id) = emulator_node.attribute("name").map(str::trim).filter(|v| !v.is_empty())
+        let Some(id) = emulator_node
+            .attribute("name")
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
         else {
             return Err(PlatformImportError::MissingEmulatorName {
                 system_index,
@@ -162,10 +164,7 @@ fn child_text(node: Node<'_, '_>, field: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn child_element<'a, 'input>(
-    node: Node<'a, 'input>,
-    field: &str,
-) -> Option<Node<'a, 'input>> {
+fn child_element<'a, 'input>(node: Node<'a, 'input>, field: &str) -> Option<Node<'a, 'input>> {
     node.children()
         .find(|child| child.is_element() && child.has_tag_name(field))
 }
@@ -219,7 +218,11 @@ mod tests {
         assert!(atari.accepts_extension(".A26"));
         assert_eq!(atari.emulators.len(), 1);
         assert_eq!(atari.emulators[0].id, "libretro");
-        let cores = atari.emulators[0].cores.iter().map(|core| core.id.as_str()).collect::<Vec<_>>();
+        let cores = atari.emulators[0]
+            .cores
+            .iter()
+            .map(|core| core.id.as_str())
+            .collect::<Vec<_>>();
         assert!(cores.contains(&"stella"));
         assert!(cores.contains(&"stella2014"));
     }

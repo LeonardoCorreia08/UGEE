@@ -1,4 +1,4 @@
-use crate::{identify_bytes, BinaryInspectError, BinaryInspectionReport};
+use crate::{BinaryInspectError, BinaryInspectionReport, identify_bytes};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
@@ -17,7 +17,9 @@ const HASH_BUFFER_BYTES: usize = 1024 * 1024;
 pub struct BinaryInspector;
 
 impl BinaryInspector {
-    pub fn inspect_file(path: impl AsRef<Path>) -> Result<BinaryInspectionReport, BinaryInspectError> {
+    pub fn inspect_file(
+        path: impl AsRef<Path>,
+    ) -> Result<BinaryInspectionReport, BinaryInspectError> {
         let path = path.as_ref();
         let metadata = fs::metadata(path).map_err(|source| BinaryInspectError::Io {
             path: path.to_path_buf(),
@@ -55,20 +57,23 @@ impl BinaryInspector {
             .map(str::to_ascii_lowercase);
         let identification = identify_bytes(&file_name, &header);
 
-        file.seek(SeekFrom::Start(0)).map_err(|source| BinaryInspectError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
+        file.seek(SeekFrom::Start(0))
+            .map_err(|source| BinaryInspectError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
 
         let mut hasher = Sha256::new();
         let mut buffer = [0_u8; HASH_BUFFER_BYTES];
         let mut bytes_hashed = 0_u64;
 
         loop {
-            let read = file.read(&mut buffer).map_err(|source| BinaryInspectError::Io {
-                path: path.to_path_buf(),
-                source,
-            })?;
+            let read = file
+                .read(&mut buffer)
+                .map_err(|source| BinaryInspectError::Io {
+                    path: path.to_path_buf(),
+                    source,
+                })?;
             if read == 0 {
                 break;
             }
@@ -77,7 +82,10 @@ impl BinaryInspector {
         }
 
         let digest = hasher.finalize();
-        let sha256 = digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+        let sha256 = digest
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
         let mut warnings = Vec::new();
 
         if bytes_hashed != metadata.len() {
@@ -101,12 +109,15 @@ impl BinaryInspector {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
-    use super::{BinaryInspector, BinaryInspectError};
+    use super::{BinaryInspectError, BinaryInspector};
     use crate::{BinaryFormat, DetectionConfidence, DetectionMethod};
-    use std::{fs, path::PathBuf, sync::atomic::{AtomicU64, Ordering}};
+    use std::{
+        fs,
+        path::PathBuf,
+        sync::atomic::{AtomicU64, Ordering},
+    };
 
     static NEXT_FILE: AtomicU64 = AtomicU64::new(0);
 

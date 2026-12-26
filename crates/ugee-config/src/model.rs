@@ -16,7 +16,9 @@ pub enum SettingValue {
     Integer(i64),
     String(String),
     /// O conteúdo original nunca é mantido nem serializado.
-    RedactedSecret { configured: bool },
+    RedactedSecret {
+        configured: bool,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -70,13 +72,15 @@ impl SettingsCatalog {
     }
 
     pub fn platform(&self, platform_id: &str) -> Option<&PlatformSettings> {
-        self.platforms.iter().find(|item| item.platform_id == platform_id)
+        self.platforms
+            .iter()
+            .find(|item| item.platform_id == platform_id)
     }
 
     pub fn game(&self, platform_id: &str, rom_file: &str) -> Option<&GameSettings> {
-        self.games.iter().find(|item| {
-            item.platform_id == platform_id && item.rom_file == rom_file
-        })
+        self.games
+            .iter()
+            .find(|item| item.platform_id == platform_id && item.rom_file == rom_file)
     }
 }
 

@@ -133,7 +133,11 @@ impl GameCatalog {
             if entry.is_game() {
                 games_with_image += if entry.media.image().is_some() { 1 } else { 0 };
                 games_with_video += if entry.media.video().is_some() { 1 } else { 0 };
-                games_with_marquee += if entry.media.marquee().is_some() { 1 } else { 0 };
+                games_with_marquee += if entry.media.marquee().is_some() {
+                    1
+                } else {
+                    0
+                };
                 games_with_fanart += if entry.media.fanart().is_some() { 1 } else { 0 };
             }
         }

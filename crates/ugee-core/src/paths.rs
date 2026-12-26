@@ -11,10 +11,7 @@ pub struct CorePaths {
 }
 
 impl CorePaths {
-    pub fn new(
-        systems_file: impl Into<PathBuf>,
-        settings_file: impl Into<PathBuf>,
-    ) -> Self {
+    pub fn new(systems_file: impl Into<PathBuf>, settings_file: impl Into<PathBuf>) -> Self {
         Self {
             systems_file: systems_file.into(),
             settings_file: settings_file.into(),

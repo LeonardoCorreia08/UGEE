@@ -69,8 +69,7 @@ pub fn parse_gamelist_from_str(
     for (entry_index, node) in root
         .children()
         .filter(|node| {
-            node.is_element()
-                && (node.has_tag_name("game") || node.has_tag_name("folder"))
+            node.is_element() && (node.has_tag_name("game") || node.has_tag_name("folder"))
         })
         .enumerate()
     {
@@ -80,10 +79,7 @@ pub fn parse_gamelist_from_str(
     Ok(GameCatalog::new(platform_id, entries))
 }
 
-fn parse_entry(
-    node: Node<'_, '_>,
-    entry_index: usize,
-) -> Result<GameEntry, GamelistImportError> {
+fn parse_entry(node: Node<'_, '_>, entry_index: usize) -> Result<GameEntry, GamelistImportError> {
     let entry_kind = if node.has_tag_name("folder") {
         GameEntryKind::Folder
     } else {
@@ -109,7 +105,11 @@ fn parse_entry(
 
     for child in node.children().filter(|child| child.is_element()) {
         let key = child.tag_name().name();
-        let Some(value) = child.text().map(str::trim).filter(|value| !value.is_empty()) else {
+        let Some(value) = child
+            .text()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
             continue;
         };
 
@@ -204,7 +204,10 @@ mod tests {
             Some("Descrição com & e <texto> preservados.")
         );
         assert_eq!(game.media.video(), Some("./videos/panzer-dragoon-saga.mp4"));
-        assert_eq!(game.media.marquee(), Some("./marquee/panzer-dragoon-saga.png"));
+        assert_eq!(
+            game.media.marquee(),
+            Some("./marquee/panzer-dragoon-saga.png")
+        );
         assert_eq!(game.favorite, Some(true));
         assert_eq!(game.players.as_deref(), Some("1"));
     }
@@ -254,7 +257,10 @@ mod tests {
         let catalog = parse_gamelist_from_str(xml, "saturn").unwrap();
 
         assert_eq!(catalog.entries.len(), 2);
-        assert_eq!(catalog.stats().duplicate_paths, vec!["./same.cue".to_owned()]);
+        assert_eq!(
+            catalog.stats().duplicate_paths,
+            vec!["./same.cue".to_owned()]
+        );
     }
 
     #[test]

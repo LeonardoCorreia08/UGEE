@@ -107,19 +107,13 @@ mod tests {
             rom_basename_without_extension(r"D:\ROMs\Panzer Dragoon Saga.cue"),
             "Panzer Dragoon Saga"
         );
-        assert_eq!(
-            rom_basename_without_extension("./roms/sonic.bin"),
-            "sonic"
-        );
+        assert_eq!(rom_basename_without_extension("./roms/sonic.bin"), "sonic");
         assert_eq!(rom_basename_without_extension(".hidden"), ".hidden");
     }
 
     #[test]
     fn reads_extension_without_relying_on_host_path_rules() {
-        assert_eq!(
-            rom_extension(r"D:\ROMs\game.CUE").as_deref(),
-            Some(".CUE")
-        );
+        assert_eq!(rom_extension(r"D:\ROMs\game.CUE").as_deref(), Some(".CUE"));
         assert_eq!(rom_extension("./roms/game").as_deref(), None);
         assert_eq!(rom_extension("./roms/.hidden").as_deref(), None);
     }

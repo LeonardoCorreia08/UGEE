@@ -5,8 +5,8 @@ mod model;
 pub use engine::GameQueryEngine;
 pub use error::QueryError;
 pub use model::{
-    GameQuery, GameQueryItem, GameQueryPage, SortDirection, SortField,
-    DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE,
+    DEFAULT_PAGE_SIZE, GameQuery, GameQueryItem, GameQueryPage, MAX_PAGE_SIZE, SortDirection,
+    SortField,
 };
 
 pub use ugee_index::GameLibraryIndex;

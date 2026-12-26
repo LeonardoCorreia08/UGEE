@@ -35,11 +35,7 @@ pub fn parse_settings_from_str(
 
     let mut catalog = SettingsCatalog::default();
 
-    for (index, node) in root
-        .children()
-        .filter(|node| node.is_element())
-        .enumerate()
-    {
+    for (index, node) in root.children().filter(|node| node.is_element()).enumerate() {
         let entry_index = index + 1;
         let name = required_attribute(node, "name", entry_index)?;
         let raw_value = required_attribute(node, "value", entry_index)?;
@@ -53,10 +49,14 @@ pub fn parse_settings_from_str(
         let parsed = classify_setting(name, kind, value, &known_platforms);
 
         if let ParsedSetting::Game(platform_id, _, _) = &parsed {
-            if !known_platforms.iter().any(|known_id| *known_id == platform_id.as_str())
+            if !known_platforms
+                .iter()
+                .any(|known_id| *known_id == platform_id.as_str())
                 && !catalog.unmatched_game_platform_ids.contains(platform_id)
             {
-                catalog.unmatched_game_platform_ids.push(platform_id.clone());
+                catalog
+                    .unmatched_game_platform_ids
+                    .push(platform_id.clone());
             }
         }
 
@@ -237,9 +237,10 @@ mod tests {
     const SETTINGS: &str = include_str!("../tests/fixtures/es_settings.sanitized.cfg");
 
     fn platform_catalog() -> PlatformCatalog {
-        parse_platforms_from_file(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../ugee-platforms/tests/fixtures/es_systems.cfg"),
-        )
+        parse_platforms_from_file(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../ugee-platforms/tests/fixtures/es_systems.cfg"
+        ))
         .expect("fixture de sistemas válido")
     }
 
@@ -277,13 +278,22 @@ mod tests {
         let settings = parse_settings_from_str(SETTINGS, &platforms).unwrap();
 
         assert!(settings.global.iter().any(|item| item.key == "ThemeSet"));
-        assert!(settings.platform("saturn").unwrap().settings.iter().any(|item| item.key == "core"));
-        assert!(settings
-            .game("saturn", "Mr. Bones (USA) (Disc 1).chd")
-            .unwrap()
-            .settings
-            .iter()
-            .any(|item| item.key == "ratio"));
+        assert!(
+            settings
+                .platform("saturn")
+                .unwrap()
+                .settings
+                .iter()
+                .any(|item| item.key == "core")
+        );
+        assert!(
+            settings
+                .game("saturn", "Mr. Bones (USA) (Disc 1).chd")
+                .unwrap()
+                .settings
+                .iter()
+                .any(|item| item.key == "ratio")
+        );
     }
 
     #[test]

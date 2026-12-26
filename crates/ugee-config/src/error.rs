@@ -4,7 +4,9 @@ use std::{error::Error, fmt, io};
 pub enum SettingsImportError {
     Io(io::Error),
     Xml(roxmltree::Error),
-    UnexpectedRoot { actual: String },
+    UnexpectedRoot {
+        actual: String,
+    },
     MissingAttribute {
         entry_index: usize,
         element: String,
@@ -28,7 +30,10 @@ impl fmt::Display for SettingsImportError {
             Self::Io(error) => write!(f, "falha ao ler arquivo de configurações: {error}"),
             Self::Xml(error) => write!(f, "XML de configurações inválido: {error}"),
             Self::UnexpectedRoot { actual } => {
-                write!(f, "raiz XML inesperada: esperado <config>, recebido <{actual}>")
+                write!(
+                    f,
+                    "raiz XML inesperada: esperado <config>, recebido <{actual}>"
+                )
             }
             Self::MissingAttribute {
                 entry_index,

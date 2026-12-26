@@ -29,7 +29,10 @@ impl fmt::Display for StateStoreError {
                 "versão de estado {found} não suportada; versão atual: {supported}"
             ),
             Self::InvalidGameIdentity => {
-                write!(f, "a identidade do jogo exige plataforma e caminho não vazios")
+                write!(
+                    f,
+                    "a identidade do jogo exige plataforma e caminho não vazios"
+                )
             }
             Self::InvalidPlatformKey => {
                 write!(f, "a chave da plataforma não pode ser vazia")
@@ -56,9 +59,6 @@ impl From<serde_json::Error> for StateStoreError {
     }
 }
 
-pub(crate) fn io_error(
-    operation: &'static str,
-    source: io::Error,
-) -> StateStoreError {
+pub(crate) fn io_error(operation: &'static str, source: io::Error) -> StateStoreError {
     StateStoreError::Io { operation, source }
 }

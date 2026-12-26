@@ -41,10 +41,22 @@ pub struct ControlBinding {
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub enum LogicalControl {
-    Up, Down, Left, Right,
-    A, B, X, Y,
-    Start, Select,
-    L1, R1, L2, R2, L3, R3,
+    Up,
+    Down,
+    Left,
+    Right,
+    A,
+    B,
+    X,
+    Y,
+    Start,
+    Select,
+    L1,
+    R1,
+    L2,
+    R2,
+    L3,
+    R3,
     Hotkey,
 }
 
@@ -67,16 +79,27 @@ pub enum HatDirection {
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum InputSource {
-    Button { index: u16 },
-    Axis { index: u16, direction: AxisDirection },
-    Hat { index: u16, direction: HatDirection },
+    Button {
+        index: u16,
+    },
+    Axis {
+        index: u16,
+        direction: AxisDirection,
+    },
+    Hat {
+        index: u16,
+        direction: HatDirection,
+    },
 }
 
 impl InputProfileCatalog {
     pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 
     pub fn new(profiles: Vec<InputProfile>) -> Self {
-        Self { schema_version: Self::CURRENT_SCHEMA_VERSION, profiles }
+        Self {
+            schema_version: Self::CURRENT_SCHEMA_VERSION,
+            profiles,
+        }
     }
 
     pub fn profiles(&self) -> &[InputProfile] {
@@ -104,13 +127,19 @@ impl InputProfileCatalog {
         for (profile_index, profile) in self.profiles.iter().enumerate() {
             let id = profile.id.trim();
             if id.is_empty() {
-                return Err(InputProfileError::EmptyProfileId { index: profile_index });
+                return Err(InputProfileError::EmptyProfileId {
+                    index: profile_index,
+                });
             }
             if !profile_ids.insert(id.to_ascii_lowercase()) {
-                return Err(InputProfileError::DuplicateProfileId { id: profile.id.clone() });
+                return Err(InputProfileError::DuplicateProfileId {
+                    id: profile.id.clone(),
+                });
             }
             if profile.display_name.trim().is_empty() {
-                return Err(InputProfileError::EmptyDisplayName { id: profile.id.clone() });
+                return Err(InputProfileError::EmptyDisplayName {
+                    id: profile.id.clone(),
+                });
             }
             if profile.deadzone_percent > 50 {
                 return Err(InputProfileError::DeadzoneOutOfRange {
@@ -119,7 +148,9 @@ impl InputProfileCatalog {
                 });
             }
             if profile.bindings.is_empty() {
-                return Err(InputProfileError::NoBindings { id: profile.id.clone() });
+                return Err(InputProfileError::NoBindings {
+                    id: profile.id.clone(),
+                });
             }
 
             let mut platforms = HashSet::new();
@@ -135,10 +166,14 @@ impl InputProfileCatalog {
             }
 
             if let Some(device) = &profile.device_match {
-                let has_name = device.name_contains.as_deref()
+                let has_name = device
+                    .name_contains
+                    .as_deref()
                     .is_some_and(|value| !value.trim().is_empty());
                 if !has_name && device.vendor_id.is_none() && device.product_id.is_none() {
-                    return Err(InputProfileError::EmptyDeviceMatcher { id: profile.id.clone() });
+                    return Err(InputProfileError::EmptyDeviceMatcher {
+                        id: profile.id.clone(),
+                    });
                 }
             }
 
@@ -169,7 +204,10 @@ impl InputProfileCatalog {
         let platform_id = platform_id.to_ascii_lowercase();
         self.profiles.iter().filter(move |profile| {
             profile.platform_ids.is_empty()
-                || profile.platform_ids.iter().any(|id| id.eq_ignore_ascii_case(&platform_id))
+                || profile
+                    .platform_ids
+                    .iter()
+                    .any(|id| id.eq_ignore_ascii_case(&platform_id))
         })
     }
 }

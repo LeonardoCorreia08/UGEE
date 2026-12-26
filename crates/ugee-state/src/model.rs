@@ -16,10 +16,7 @@ pub struct GameIdentity {
 }
 
 impl GameIdentity {
-    pub fn new(
-        platform_key: impl Into<String>,
-        game_path: impl Into<String>,
-    ) -> Self {
+    pub fn new(platform_key: impl Into<String>, game_path: impl Into<String>) -> Self {
         Self {
             platform_key: platform_key.into(),
             game_path: game_path.into(),

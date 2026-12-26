@@ -321,10 +321,7 @@ mod tests {
 
     #[test]
     fn indexes_unicode_substrings_by_characters_not_bytes() {
-        let catalog = GameCatalog::new(
-            "saturn",
-            vec![game("./ação.cue", "Ação Total", None)],
-        );
+        let catalog = GameCatalog::new("saturn", vec![game("./ação.cue", "Ação Total", None)]);
         let index = GameLibraryIndex::build(&catalog);
 
         assert_eq!(index.candidate_indices("ção"), Some(vec![0]));

@@ -5,7 +5,9 @@
 pub(crate) fn is_sensitive_setting(name: &str) -> bool {
     let normalized = name
         .to_ascii_lowercase()
-        .replace('_', "").replace('-', "").replace('.', "");
+        .replace('_', "")
+        .replace('-', "")
+        .replace('.', "");
 
     normalized.contains("password")
         || normalized.contains("pass")

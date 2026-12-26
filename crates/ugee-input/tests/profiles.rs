@@ -1,6 +1,6 @@
 use ugee_input::{
-    AxisDirection, ControlBinding, InputProfile, InputProfileCatalog,
-    InputProfileError, InputSource, LogicalControl,
+    AxisDirection, ControlBinding, InputProfile, InputProfileCatalog, InputProfileError,
+    InputSource, LogicalControl,
 };
 
 fn valid_profile() -> InputProfile {
@@ -11,11 +11,20 @@ fn valid_profile() -> InputProfile {
         device_match: None,
         deadzone_percent: 15,
         bindings: vec![
-            ControlBinding { control: LogicalControl::A, source: InputSource::Button { index: 0 } },
-            ControlBinding { control: LogicalControl::B, source: InputSource::Button { index: 1 } },
+            ControlBinding {
+                control: LogicalControl::A,
+                source: InputSource::Button { index: 0 },
+            },
+            ControlBinding {
+                control: LogicalControl::B,
+                source: InputSource::Button { index: 1 },
+            },
             ControlBinding {
                 control: LogicalControl::Left,
-                source: InputSource::Axis { index: 0, direction: AxisDirection::Negative },
+                source: InputSource::Axis {
+                    index: 0,
+                    direction: AxisDirection::Negative,
+                },
             },
         ],
     }
@@ -23,7 +32,11 @@ fn valid_profile() -> InputProfile {
 
 #[test]
 fn accepts_a_well_formed_controller_profile() {
-    assert!(InputProfileCatalog::new(vec![valid_profile()]).validate().is_ok());
+    assert!(
+        InputProfileCatalog::new(vec![valid_profile()])
+            .validate()
+            .is_ok()
+    );
 }
 
 #[test]
@@ -68,12 +81,12 @@ fn filters_profiles_by_platform_and_keeps_global_profiles() {
     ps2.platform_ids = vec!["ps2".into()];
 
     let catalog = InputProfileCatalog::new(vec![valid_profile(), global, ps2]);
-    let ids: Vec<_> = catalog.profiles_for_platform("saturn")
+    let ids: Vec<_> = catalog
+        .profiles_for_platform("saturn")
         .map(|profile| profile.id.as_str())
         .collect();
     assert_eq!(ids, vec!["usb-pad", "global"]);
 }
-
 
 #[test]
 fn loads_the_sample_controller_catalog() {

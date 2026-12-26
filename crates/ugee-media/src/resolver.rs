@@ -1,8 +1,7 @@
 use crate::MediaResolveError;
 use serde::{Deserialize, Serialize};
 use std::{
-    env,
-    fs,
+    env, fs,
     path::{Path, PathBuf},
 };
 
@@ -32,7 +31,6 @@ pub enum MediaAvailability {
     Inaccessible,
     Other,
 }
-
 
 /// Uma referência de mídia já resolvida para o sistema de arquivos.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -174,9 +172,7 @@ fn inspect_path(path: &Path) -> MediaAvailability {
         Ok(metadata) if metadata.is_file() => MediaAvailability::File,
         Ok(metadata) if metadata.is_dir() => MediaAvailability::Directory,
         Ok(_) => MediaAvailability::Other,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            MediaAvailability::Missing
-        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => MediaAvailability::Missing,
         Err(_) => MediaAvailability::Inaccessible,
     }
 }
@@ -194,18 +190,21 @@ mod tests {
 
     fn temporary_directory(label: &str) -> PathBuf {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let path = env::temp_dir().join(format!(
-            "ugee-media-{label}-{}-{id}",
-            std::process::id()
-        ));
+        let path = env::temp_dir().join(format!("ugee-media-{label}-{}-{id}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         path
     }
 
     #[test]
     fn classifies_relative_home_windows_and_unc_paths() {
-        assert_eq!(classify_media_path("./images/cover.png"), MediaPathKind::Relative);
-        assert_eq!(classify_media_path("~/Media/cover.png"), MediaPathKind::HomeRelative);
+        assert_eq!(
+            classify_media_path("./images/cover.png"),
+            MediaPathKind::Relative
+        );
+        assert_eq!(
+            classify_media_path("~/Media/cover.png"),
+            MediaPathKind::HomeRelative
+        );
         assert_eq!(
             classify_media_path(r"~\Media\cover.png"),
             MediaPathKind::HomeRelative
@@ -222,16 +221,24 @@ mod tests {
             classify_media_path(r"\\server\share\cover.png"),
             MediaPathKind::Unc
         );
-        assert_eq!(classify_media_path("/opt/ugee/cover.png"), MediaPathKind::Absolute);
+        assert_eq!(
+            classify_media_path("/opt/ugee/cover.png"),
+            MediaPathKind::Absolute
+        );
     }
-
 
     #[test]
     fn slash_style_unc_is_platform_sensitive() {
         if cfg!(windows) {
-            assert_eq!(classify_media_path("//server/share/file.png"), MediaPathKind::Unc);
+            assert_eq!(
+                classify_media_path("//server/share/file.png"),
+                MediaPathKind::Unc
+            );
         } else {
-            assert_eq!(classify_media_path("//server/share/file.png"), MediaPathKind::Absolute);
+            assert_eq!(
+                classify_media_path("//server/share/file.png"),
+                MediaPathKind::Absolute
+            );
         }
     }
 

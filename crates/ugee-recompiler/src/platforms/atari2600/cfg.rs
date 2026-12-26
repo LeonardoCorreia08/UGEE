@@ -1,5 +1,5 @@
 use crate::{
-    cfg_core::{build_control_flow_with_rules, ControlFlowRules},
+    cfg_core::{ControlFlowRules, build_control_flow_with_rules},
     model::{BasicBlock, DecodedInstruction},
 };
 

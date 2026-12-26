@@ -1,7 +1,7 @@
 use crate::error::io_error;
 use crate::{
-    AppState, GameIdentity, PlatformPreferences, RecentGame, StateStoreError,
-    CURRENT_SCHEMA_VERSION, DEFAULT_RECENT_LIMIT,
+    AppState, CURRENT_SCHEMA_VERSION, DEFAULT_RECENT_LIMIT, GameIdentity, PlatformPreferences,
+    RecentGame, StateStoreError,
 };
 use std::{
     fs::{self, File, OpenOptions},
@@ -39,12 +39,10 @@ impl StateStore {
                 Err(error @ StateStoreError::UnsupportedSchema { .. }) => {
                     return Err(error);
                 }
-                Err(primary_error) if backup.exists() => {
-                    match read_state(&backup) {
-                        Ok(recovered) => recovered,
-                        Err(_) => return Err(primary_error),
-                    }
-                }
+                Err(primary_error) if backup.exists() => match read_state(&backup) {
+                    Ok(recovered) => recovered,
+                    Err(_) => return Err(primary_error),
+                },
                 Err(error) => return Err(error),
             }
         } else if backup.exists() {
@@ -98,9 +96,7 @@ impl StateStore {
         }
 
         self.commit(|candidate| {
-            if candidate.last_selected_platform_key.as_deref()
-                == Some(platform_key.as_str())
-            {
+            if candidate.last_selected_platform_key.as_deref() == Some(platform_key.as_str()) {
                 return Ok(false);
             }
             candidate.last_selected_platform_key = Some(platform_key);
@@ -123,10 +119,7 @@ impl StateStore {
         Ok(inserted)
     }
 
-    pub fn remove_favorite(
-        &mut self,
-        game: &GameIdentity,
-    ) -> Result<bool, StateStoreError> {
+    pub fn remove_favorite(&mut self, game: &GameIdentity) -> Result<bool, StateStoreError> {
         validate_game(game)?;
 
         let mut removed = false;
@@ -170,11 +163,7 @@ impl StateStore {
 
             candidate
                 .recent_games
-                .sort_by(|left, right| {
-                    right
-                        .last_played_unix_ms
-                        .cmp(&left.last_played_unix_ms)
-                });
+                .sort_by(|left, right| right.last_played_unix_ms.cmp(&left.last_played_unix_ms));
             candidate.recent_games.truncate(recent_limit);
             Ok(true)
         })
@@ -201,11 +190,7 @@ impl StateStore {
         }
 
         self.commit(|candidate| {
-            if candidate
-                .platform_preferences
-                .get(&platform_key)
-                == Some(&preferences)
-            {
+            if candidate.platform_preferences.get(&platform_key) == Some(&preferences) {
                 return Ok(false);
             }
             candidate
@@ -412,9 +397,15 @@ mod tests {
         cleanup(&path);
         let mut store = StateStore::open(&path).unwrap();
 
-        store.record_launch(game("./a.cue"), Some("A".into()), 10).unwrap();
-        store.record_launch(game("./b.cue"), Some("B".into()), 20).unwrap();
-        store.record_launch(game("./a.cue"), Some("A".into()), 30).unwrap();
+        store
+            .record_launch(game("./a.cue"), Some("A".into()), 10)
+            .unwrap();
+        store
+            .record_launch(game("./b.cue"), Some("B".into()), 20)
+            .unwrap();
+        store
+            .record_launch(game("./a.cue"), Some("A".into()), 30)
+            .unwrap();
 
         assert_eq!(store.state().recent_games[0].game.game_path, "./a.cue");
         assert_eq!(store.state().recent_games[0].launch_count, 2);
@@ -460,11 +451,7 @@ mod tests {
     fn rejects_an_unsupported_schema_version() {
         let path = test_path("schema");
         cleanup(&path);
-        fs::write(
-            &path,
-            r#"{"schemaVersion":999,"revision":0}"#,
-        )
-        .unwrap();
+        fs::write(&path, r#"{"schemaVersion":999,"revision":0}"#).unwrap();
 
         let error = StateStore::open(&path).unwrap_err();
         assert!(matches!(
@@ -476,7 +463,6 @@ mod tests {
         ));
         cleanup(&path);
     }
-
 
     #[test]
     fn does_not_replace_an_unsupported_primary_schema_with_an_older_backup() {

@@ -7,7 +7,7 @@ use std::{
 
 use ugee_domain::GameCatalog;
 use ugee_library::parse_gamelist_from_str;
-use ugee_sync::{serialize_gamelist_xml, GamelistDraft};
+use ugee_sync::{GamelistDraft, serialize_gamelist_xml};
 
 use crate::{ApplyError, ApplyOptions, ApplyReport};
 
@@ -47,10 +47,8 @@ pub fn apply_gamelist_draft(
 
     let proposal_text = std::str::from_utf8(proposal_xml)
         .map_err(|error| ApplyError::InvalidProposal(error.to_string()))?;
-    let parsed_proposal = parse_gamelist_from_str(
-        proposal_text,
-        draft.catalog.platform_id.clone(),
-    )?;
+    let parsed_proposal =
+        parse_gamelist_from_str(proposal_text, draft.catalog.platform_id.clone())?;
 
     if parsed_proposal.platform_id != draft.catalog.platform_id
         || parsed_proposal.entries != draft.catalog.entries
@@ -63,10 +61,8 @@ pub fn apply_gamelist_draft(
     // Também verifica se o serializador do núcleo consegue representar o
     // catálogo do resumo sem perder entradas reconhecidas.
     let canonical_xml = serialize_gamelist_xml(&draft.catalog);
-    let canonical_catalog = parse_gamelist_from_str(
-        &canonical_xml,
-        draft.catalog.platform_id.clone(),
-    )?;
+    let canonical_catalog =
+        parse_gamelist_from_str(&canonical_xml, draft.catalog.platform_id.clone())?;
     if canonical_catalog.entries != draft.catalog.entries {
         return Err(ApplyError::InvalidProposal(
             "o catálogo contém campos que não podem ser representados no XML".to_owned(),
@@ -148,14 +144,10 @@ pub fn apply_gamelist_draft(
     })
 }
 
-fn validate_current_source(
-    original_xml: &[u8],
-    snapshot: &GameCatalog,
-) -> Result<(), ApplyError> {
-    let original_text = std::str::from_utf8(original_xml)
-        .map_err(|error| ApplyError::InvalidProposal(format!(
-            "a gamelist original não está em UTF-8: {error}"
-        )))?;
+fn validate_current_source(original_xml: &[u8], snapshot: &GameCatalog) -> Result<(), ApplyError> {
+    let original_text = std::str::from_utf8(original_xml).map_err(|error| {
+        ApplyError::InvalidProposal(format!("a gamelist original não está em UTF-8: {error}"))
+    })?;
     let current = parse_gamelist_from_str(original_text, snapshot.platform_id.clone())?;
 
     if current.platform_id != snapshot.platform_id || current.entries != snapshot.entries {
@@ -166,10 +158,7 @@ fn validate_current_source(
 }
 
 fn write_new_synced_file(path: &Path, bytes: &[u8]) -> Result<(), ApplyError> {
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)?;
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
 
     if let Err(error) = file.write_all(bytes).and_then(|()| file.sync_all()) {
         drop(file);
@@ -185,10 +174,7 @@ fn default_backup_path(target: &Path) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_nanos())
         .unwrap_or_default();
-    append_suffix(
-        target,
-        &format!(".bak.{}.{}", std::process::id(), nanos),
-    )
+    append_suffix(target, &format!(".bak.{}.{}", std::process::id(), nanos))
 }
 
 fn unique_sibling_path(target: &Path, label: &str) -> PathBuf {
@@ -241,10 +227,7 @@ mod tests {
 
     fn temp_dir() -> PathBuf {
         let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = env::temp_dir().join(format!(
-            "ugee-apply-test-{}-{id}",
-            std::process::id()
-        ));
+        let path = env::temp_dir().join(format!("ugee-apply-test-{}-{id}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         path

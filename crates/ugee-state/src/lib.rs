@@ -4,7 +4,7 @@ mod store;
 
 pub use error::StateStoreError;
 pub use model::{
-    AppState, GameIdentity, PlatformPreferences, RecentGame, CURRENT_SCHEMA_VERSION,
-    DEFAULT_RECENT_LIMIT,
+    AppState, CURRENT_SCHEMA_VERSION, DEFAULT_RECENT_LIMIT, GameIdentity, PlatformPreferences,
+    RecentGame,
 };
 pub use store::StateStore;

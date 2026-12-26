@@ -99,12 +99,11 @@ impl SessionManager {
             .checked_add(1)
             .ok_or(SessionError::SessionIdExhausted)?;
 
-        let child = LaunchRuntime::spawn(launch, options).map_err(|source| {
-            SessionError::Process {
+        let child =
+            LaunchRuntime::spawn(launch, options).map_err(|source| SessionError::Process {
                 operation: "iniciar",
                 source,
-            }
-        })?;
+            })?;
 
         let process_id = child.id();
         let entry = SessionEntry {
@@ -166,11 +165,10 @@ impl SessionManager {
         if entry.state.is_running() {
             match entry.child.kill() {
                 Ok(()) => {
-                    let status =
-                        entry.child.wait().map_err(|source| SessionError::Process {
-                            operation: "coletar após encerramento",
-                            source,
-                        })?;
+                    let status = entry.child.wait().map_err(|source| SessionError::Process {
+                        operation: "coletar após encerramento",
+                        source,
+                    })?;
                     entry.state = ProcessState::Terminated {
                         code: status.code(),
                     };
@@ -332,17 +330,13 @@ mod tests {
             working_directory: Some(PathBuf::from(env::current_dir().unwrap())),
             ..ExecutionOptions::default()
         };
-        options.environment.insert(
-            OsString::from(CHILD_MODE_ENV),
-            OsString::from(mode),
-        );
+        options
+            .environment
+            .insert(OsString::from(CHILD_MODE_ENV), OsString::from(mode));
         options
     }
 
-    fn wait_until_finished(
-        manager: &mut SessionManager,
-        id: SessionId,
-    ) -> SessionSnapshot {
+    fn wait_until_finished(manager: &mut SessionManager, id: SessionId) -> SessionSnapshot {
         let deadline = Instant::now() + Duration::from_secs(10);
 
         loop {
@@ -366,9 +360,7 @@ mod tests {
             .windows(2)
             .any(|pair| pair[0] == "--exact" && pair[1] == CHILD_TEST_NAME);
 
-        if is_child_invocation
-            && env::var(CHILD_MODE_ENV).ok().as_deref() == Some("hold")
-        {
+        if is_child_invocation && env::var(CHILD_MODE_ENV).ok().as_deref() == Some("hold") {
             thread::sleep(Duration::from_secs(30));
         }
     }
@@ -400,10 +392,7 @@ mod tests {
         assert!(started.state.is_running());
 
         let finished = manager.terminate(started.id).unwrap();
-        assert!(matches!(
-            finished.state,
-            ProcessState::Terminated { .. }
-        ));
+        assert!(matches!(finished.state, ProcessState::Terminated { .. }));
         assert_eq!(manager.active_count(), 0);
     }
 
@@ -456,10 +445,8 @@ mod tests {
     fn does_not_register_a_session_when_spawn_fails() {
         let mut manager = SessionManager::new();
         let mut launch = helper_launch();
-        let missing_executable = env::temp_dir().join(format!(
-            "ugee-session-missing-{}.exe",
-            std::process::id()
-        ));
+        let missing_executable =
+            env::temp_dir().join(format!("ugee-session-missing-{}.exe", std::process::id()));
         launch.program = missing_executable.to_string_lossy().into_owned();
 
         assert!(matches!(

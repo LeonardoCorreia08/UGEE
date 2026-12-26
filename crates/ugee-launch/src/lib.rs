@@ -4,7 +4,7 @@ mod template;
 
 pub use error::LaunchPlanError;
 pub use plan::{
-    build_launch_plan, CommandTemplateSource, LaunchPlan, LaunchPlanReadiness, LaunchSelection,
-    LaunchWarning,
+    CommandTemplateSource, LaunchPlan, LaunchPlanReadiness, LaunchSelection, LaunchWarning,
+    build_launch_plan,
 };
 pub use template::{BindingKind, TemplateBinding};

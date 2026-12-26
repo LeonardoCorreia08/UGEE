@@ -24,7 +24,9 @@ impl PlatformCatalog {
 
     /// Retorna todas as ocorrências do ID. Não descarta duplicatas.
     pub fn find_all_by_id<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Platform> {
-        self.platforms.iter().filter(move |platform| platform.id == id)
+        self.platforms
+            .iter()
+            .filter(move |platform| platform.id == id)
     }
 
     pub fn find_by_stable_key(&self, stable_key: &str) -> Option<&Platform> {

@@ -27,7 +27,10 @@ impl fmt::Display for CoordinatorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::PlatformNotFound { platform_key } => {
-                write!(f, "a plataforma '{platform_key}' não foi encontrada no catálogo")
+                write!(
+                    f,
+                    "a plataforma '{platform_key}' não foi encontrada no catálogo"
+                )
             }
             Self::GameCatalogPlatformMismatch {
                 catalog_platform_id,

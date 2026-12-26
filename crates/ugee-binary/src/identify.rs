@@ -4,12 +4,9 @@ use crate::{
 };
 
 const GB_LOGO: [u8; 48] = [
-    0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B,
-    0x03, 0x73, 0x00, 0x83, 0x00, 0x0C, 0x00, 0x0D,
-    0x00, 0x08, 0x11, 0x1F, 0x88, 0x89, 0x00, 0x0E,
-    0xDC, 0xCC, 0x6E, 0xE6, 0xDD, 0xDD, 0xD9, 0x99,
-    0xBB, 0xBB, 0x67, 0x63, 0x6E, 0x0E, 0xEC, 0xCC,
-    0xDD, 0xDC, 0x99, 0x9F, 0xBB, 0xB9, 0x33, 0x3E,
+    0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B, 0x03, 0x73, 0x00, 0x83, 0x00, 0x0C, 0x00, 0x0D,
+    0x00, 0x08, 0x11, 0x1F, 0x88, 0x89, 0x00, 0x0E, 0xDC, 0xCC, 0x6E, 0xE6, 0xDD, 0xDD, 0xD9, 0x99,
+    0xBB, 0xBB, 0x67, 0x63, 0x6E, 0x0E, 0xEC, 0xCC, 0xDD, 0xDC, 0x99, 0x9F, 0xBB, 0xB9, 0x33, 0x3E,
 ];
 
 /// Identifica um formato a partir de um nome e de uma amostra inicial do arquivo.
@@ -51,7 +48,11 @@ pub fn identify_bytes(file_name: &str, bytes: &[u8]) -> BinaryIdentification {
     }
 
     if let Some((offset, mapping, checksum_valid)) = detect_snes_header(bytes) {
-        let confidence = if checksum_valid { DetectionConfidence::High } else { DetectionConfidence::Medium };
+        let confidence = if checksum_valid {
+            DetectionConfidence::High
+        } else {
+            DetectionConfidence::Medium
+        };
         let mut result = identified(
             BinaryFormat::SuperNintendoRom,
             BinaryFamily::Nintendo,
@@ -61,9 +62,18 @@ pub fn identify_bytes(file_name: &str, bytes: &[u8]) -> BinaryIdentification {
             Some(Endianness::Little),
             Some(offset as u64),
             bytes.get(offset + 0x15..offset + 0x20),
-            &format!("Cabeçalho SNES plausível ({mapping}); checksum complementar {}.", if checksum_valid {"válido"} else {"não confirmado"}),
+            &format!(
+                "Cabeçalho SNES plausível ({mapping}); checksum complementar {}.",
+                if checksum_valid {
+                    "válido"
+                } else {
+                    "não confirmado"
+                }
+            ),
         );
-        if !checksum_valid { result.notes.push("Identificação baseada no modo de mapeamento e vetor de reset; checksum pode estar ausente ou incorreto.".into()); }
+        if !checksum_valid {
+            result.notes.push("Identificação baseada no modo de mapeamento e vetor de reset; checksum pode estar ausente ou incorreto.".into());
+        }
         return result;
     }
 
@@ -97,9 +107,16 @@ pub fn identify_bytes(file_name: &str, bytes: &[u8]) -> BinaryIdentification {
 
     if bytes.len() >= 4 {
         let n64 = match &bytes[..4] {
-            [0x80, 0x37, 0x12, 0x40] => Some((Endianness::Big, "Ordem de bytes big-endian (.z64).")),
-            [0x37, 0x80, 0x40, 0x12] => Some((Endianness::ByteSwapped, "Ordem de bytes byte-swapped (.v64).")),
-            [0x40, 0x12, 0x37, 0x80] => Some((Endianness::Little, "Ordem de bytes little-endian (.n64).")),
+            [0x80, 0x37, 0x12, 0x40] => {
+                Some((Endianness::Big, "Ordem de bytes big-endian (.z64)."))
+            }
+            [0x37, 0x80, 0x40, 0x12] => Some((
+                Endianness::ByteSwapped,
+                "Ordem de bytes byte-swapped (.v64).",
+            )),
+            [0x40, 0x12, 0x37, 0x80] => {
+                Some((Endianness::Little, "Ordem de bytes little-endian (.n64)."))
+            }
             _ => None,
         };
         if let Some((endianness, description)) = n64 {
@@ -122,7 +139,11 @@ pub fn identify_bytes(file_name: &str, bytes: &[u8]) -> BinaryIdentification {
     {
         let is_color = matches!(bytes.get(0x143).copied(), Some(0x80 | 0xC0));
         return identified(
-            if is_color { BinaryFormat::GameBoyColorRom } else { BinaryFormat::GameBoyRom },
+            if is_color {
+                BinaryFormat::GameBoyColorRom
+            } else {
+                BinaryFormat::GameBoyRom
+            },
             BinaryFamily::Nintendo,
             DetectionConfidence::High,
             DetectionMethod::HeaderStructure,
@@ -200,7 +221,9 @@ pub fn identify_bytes(file_name: &str, bytes: &[u8]) -> BinaryIdentification {
             _ => Endianness::Unknown,
         };
         let machine = read_u16(&bytes[18..20], endianness);
-        let architecture = machine.map(map_elf_machine).unwrap_or(CpuArchitecture::Unknown);
+        let architecture = machine
+            .map(map_elf_machine)
+            .unwrap_or(CpuArchitecture::Unknown);
         let class = match bytes.get(4) {
             Some(1) => "32 bits",
             Some(2) => "64 bits",
@@ -221,9 +244,8 @@ pub fn identify_bytes(file_name: &str, bytes: &[u8]) -> BinaryIdentification {
 
     if bytes.starts_with(b"MZ") {
         if bytes.len() >= 0x40 {
-            let pe_offset = u32::from_le_bytes([
-                bytes[0x3C], bytes[0x3D], bytes[0x3E], bytes[0x3F],
-            ]) as usize;
+            let pe_offset =
+                u32::from_le_bytes([bytes[0x3C], bytes[0x3D], bytes[0x3E], bytes[0x3F]]) as usize;
             if let Some(signature) = bytes.get(pe_offset..pe_offset.saturating_add(6)) {
                 if signature.len() == 6 && &signature[..4] == b"PE\0\0" {
                     let machine = u16::from_le_bytes([signature[4], signature[5]]);
@@ -364,22 +386,112 @@ fn extension_of(file_name: &str) -> Option<String> {
 
 fn extension_fallback(
     extension: Option<&str>,
-) -> Option<(BinaryFormat, BinaryFamily, Option<CpuArchitecture>, Option<Endianness>, &'static str)> {
+) -> Option<(
+    BinaryFormat,
+    BinaryFamily,
+    Option<CpuArchitecture>,
+    Option<Endianness>,
+    &'static str,
+)> {
     let value = match extension? {
-        "a26" => (BinaryFormat::Atari2600Rom, BinaryFamily::Atari, Some(CpuArchitecture::Mos6507), Some(Endianness::Little), "Extensão .a26 reconhecida, mas tamanho/vetor RESET não validaram um cartucho fixo de 2/4 KiB."),
-        "sfc" | "smc" => (BinaryFormat::SuperNintendoRom, BinaryFamily::Nintendo, Some(CpuArchitecture::Wdc65816), Some(Endianness::Little), "Extensão SNES reconhecida; cabeçalho de mapeamento não confirmado."),
-        "nes" => (BinaryFormat::NesInes, BinaryFamily::Nintendo, Some(CpuArchitecture::Mos6502), Some(Endianness::Little), "Extensão .nes reconhecida; assinatura iNES/UNIF não confirmada."),
-        "unf" | "unif" => (BinaryFormat::NesUnif, BinaryFamily::Nintendo, Some(CpuArchitecture::Mos6502), Some(Endianness::Little), "Extensão UNIF reconhecida; cabeçalho não confirmado."),
-        "z64" | "n64" | "v64" => (BinaryFormat::Nintendo64Rom, BinaryFamily::Nintendo, Some(CpuArchitecture::Mips), None, "Extensão de ROM Nintendo 64 reconhecida; ordem de bytes não confirmada."),
-        "gen" | "md" | "bin" if extension != Some("bin") => (BinaryFormat::MegaDriveRom, BinaryFamily::Sega, Some(CpuArchitecture::M68k), Some(Endianness::Big), "Extensão Mega Drive reconhecida; cabeçalho SEGA não confirmado."),
-        "gb" => (BinaryFormat::GameBoyRom, BinaryFamily::Nintendo, None, Some(Endianness::Little), "Extensão .gb reconhecida; logo Nintendo não confirmado."),
-        "gbc" => (BinaryFormat::GameBoyColorRom, BinaryFamily::Nintendo, None, Some(Endianness::Little), "Extensão .gbc reconhecida; logo Nintendo não confirmado."),
-        "gba" | "agb" => (BinaryFormat::GameBoyAdvanceRom, BinaryFamily::Nintendo, Some(CpuArchitecture::Arm), Some(Endianness::Little), "Extensão GBA reconhecida; estrutura do cabeçalho não confirmada."),
-        "nds" => (BinaryFormat::NintendoDsRom, BinaryFamily::Nintendo, Some(CpuArchitecture::Arm), Some(Endianness::Little), "Extensão .nds reconhecida; cabeçalho Nintendo DS ainda não validado."),
-        "pbp" => (BinaryFormat::PbpPackage, BinaryFamily::Sony, None, Some(Endianness::Little), "Extensão .pbp reconhecida; assinatura PBP não confirmada."),
-        "chd" => (BinaryFormat::ChdDiskImage, BinaryFamily::DiskImage, None, None, "Extensão .chd reconhecida; assinatura CHD não confirmada."),
-        "cue" => (BinaryFormat::CueSheet, BinaryFamily::DiskImage, None, None, "Extensão .cue reconhecida; conteúdo da folha não confirmado."),
-        "iso" | "img" | "cso" | "gcm" | "wbfs" => (BinaryFormat::GenericDiskImage, BinaryFamily::DiskImage, None, None, "Extensão de imagem de disco reconhecida; plataforma não inferida."),
+        "a26" => (
+            BinaryFormat::Atari2600Rom,
+            BinaryFamily::Atari,
+            Some(CpuArchitecture::Mos6507),
+            Some(Endianness::Little),
+            "Extensão .a26 reconhecida, mas tamanho/vetor RESET não validaram um cartucho fixo de 2/4 KiB.",
+        ),
+        "sfc" | "smc" => (
+            BinaryFormat::SuperNintendoRom,
+            BinaryFamily::Nintendo,
+            Some(CpuArchitecture::Wdc65816),
+            Some(Endianness::Little),
+            "Extensão SNES reconhecida; cabeçalho de mapeamento não confirmado.",
+        ),
+        "nes" => (
+            BinaryFormat::NesInes,
+            BinaryFamily::Nintendo,
+            Some(CpuArchitecture::Mos6502),
+            Some(Endianness::Little),
+            "Extensão .nes reconhecida; assinatura iNES/UNIF não confirmada.",
+        ),
+        "unf" | "unif" => (
+            BinaryFormat::NesUnif,
+            BinaryFamily::Nintendo,
+            Some(CpuArchitecture::Mos6502),
+            Some(Endianness::Little),
+            "Extensão UNIF reconhecida; cabeçalho não confirmado.",
+        ),
+        "z64" | "n64" | "v64" => (
+            BinaryFormat::Nintendo64Rom,
+            BinaryFamily::Nintendo,
+            Some(CpuArchitecture::Mips),
+            None,
+            "Extensão de ROM Nintendo 64 reconhecida; ordem de bytes não confirmada.",
+        ),
+        "gen" | "md" | "bin" if extension != Some("bin") => (
+            BinaryFormat::MegaDriveRom,
+            BinaryFamily::Sega,
+            Some(CpuArchitecture::M68k),
+            Some(Endianness::Big),
+            "Extensão Mega Drive reconhecida; cabeçalho SEGA não confirmado.",
+        ),
+        "gb" => (
+            BinaryFormat::GameBoyRom,
+            BinaryFamily::Nintendo,
+            None,
+            Some(Endianness::Little),
+            "Extensão .gb reconhecida; logo Nintendo não confirmado.",
+        ),
+        "gbc" => (
+            BinaryFormat::GameBoyColorRom,
+            BinaryFamily::Nintendo,
+            None,
+            Some(Endianness::Little),
+            "Extensão .gbc reconhecida; logo Nintendo não confirmado.",
+        ),
+        "gba" | "agb" => (
+            BinaryFormat::GameBoyAdvanceRom,
+            BinaryFamily::Nintendo,
+            Some(CpuArchitecture::Arm),
+            Some(Endianness::Little),
+            "Extensão GBA reconhecida; estrutura do cabeçalho não confirmada.",
+        ),
+        "nds" => (
+            BinaryFormat::NintendoDsRom,
+            BinaryFamily::Nintendo,
+            Some(CpuArchitecture::Arm),
+            Some(Endianness::Little),
+            "Extensão .nds reconhecida; cabeçalho Nintendo DS ainda não validado.",
+        ),
+        "pbp" => (
+            BinaryFormat::PbpPackage,
+            BinaryFamily::Sony,
+            None,
+            Some(Endianness::Little),
+            "Extensão .pbp reconhecida; assinatura PBP não confirmada.",
+        ),
+        "chd" => (
+            BinaryFormat::ChdDiskImage,
+            BinaryFamily::DiskImage,
+            None,
+            None,
+            "Extensão .chd reconhecida; assinatura CHD não confirmada.",
+        ),
+        "cue" => (
+            BinaryFormat::CueSheet,
+            BinaryFamily::DiskImage,
+            None,
+            None,
+            "Extensão .cue reconhecida; conteúdo da folha não confirmado.",
+        ),
+        "iso" | "img" | "cso" | "gcm" | "wbfs" => (
+            BinaryFormat::GenericDiskImage,
+            BinaryFamily::DiskImage,
+            None,
+            None,
+            "Extensão de imagem de disco reconhecida; plataforma não inferida.",
+        ),
         _ => return None,
     };
     Some(value)
@@ -394,7 +506,6 @@ fn looks_like_cue_sheet(bytes: &[u8]) -> bool {
     })
 }
 
-
 fn detect_snes_header(bytes: &[u8]) -> Option<(usize, &'static str, bool)> {
     let candidates = [
         (0x7FC0usize, "LoROM", &[0x20u8, 0x30, 0x32][..]),
@@ -404,23 +515,40 @@ fn detect_snes_header(bytes: &[u8]) -> Option<(usize, &'static str, bool)> {
     for (base, name, modes) in candidates {
         for copier in [0usize, 512usize] {
             let offset = base + copier;
-            if offset + 0x40 > bytes.len() { continue; }
-            if !modes.contains(&bytes[offset + 0x15]) { continue; }
+            if offset + 0x40 > bytes.len() {
+                continue;
+            }
+            if !modes.contains(&bytes[offset + 0x15]) {
+                continue;
+            }
             let reset = u16::from_le_bytes([bytes[offset + 0x3C], bytes[offset + 0x3D]]);
-            if reset < 0x8000 { continue; }
+            if reset < 0x8000 {
+                continue;
+            }
             let title = &bytes[offset..offset + 21];
-            let printable = title.iter().filter(|b| b.is_ascii_graphic() || **b == b' ').count();
-            if printable < 12 { continue; }
+            let printable = title
+                .iter()
+                .filter(|b| b.is_ascii_graphic() || **b == b' ')
+                .count();
+            if printable < 12 {
+                continue;
+            }
             let complement = u16::from_le_bytes([bytes[offset + 0x1C], bytes[offset + 0x1D]]);
             let checksum = u16::from_le_bytes([bytes[offset + 0x1E], bytes[offset + 0x1F]]);
-            return Some((offset, name, complement ^ checksum == 0xFFFF && checksum != 0));
+            return Some((
+                offset,
+                name,
+                complement ^ checksum == 0xFFFF && checksum != 0,
+            ));
         }
     }
     None
 }
 
 fn is_ascii_code(bytes: &[u8]) -> bool {
-    bytes.iter().all(|byte| byte.is_ascii_alphanumeric() || *byte == b' ')
+    bytes
+        .iter()
+        .all(|byte| byte.is_ascii_alphanumeric() || *byte == b' ')
 }
 
 fn read_u16(bytes: &[u8], endianness: Endianness) -> Option<u16> {
@@ -462,9 +590,13 @@ fn map_pe_machine(machine: u16) -> CpuArchitecture {
 fn macho_signature(bytes: &[u8]) -> Option<(Endianness, &'static str)> {
     match bytes.get(..4)? {
         [0xFE, 0xED, 0xFA, 0xCE] => Some((Endianness::Big, "Cabeçalho Mach-O 32-bit big-endian.")),
-        [0xCE, 0xFA, 0xED, 0xFE] => Some((Endianness::Little, "Cabeçalho Mach-O 32-bit little-endian.")),
+        [0xCE, 0xFA, 0xED, 0xFE] => {
+            Some((Endianness::Little, "Cabeçalho Mach-O 32-bit little-endian."))
+        }
         [0xFE, 0xED, 0xFA, 0xCF] => Some((Endianness::Big, "Cabeçalho Mach-O 64-bit big-endian.")),
-        [0xCF, 0xFA, 0xED, 0xFE] => Some((Endianness::Little, "Cabeçalho Mach-O 64-bit little-endian.")),
+        [0xCF, 0xFA, 0xED, 0xFE] => {
+            Some((Endianness::Little, "Cabeçalho Mach-O 64-bit little-endian."))
+        }
         _ => None,
     }
 }

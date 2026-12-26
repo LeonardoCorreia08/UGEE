@@ -1,14 +1,14 @@
 use std::{error::Error, fmt};
 
+use ugee_binary::BinaryInspectError;
 use ugee_config::SettingsImportError;
+use ugee_emulator::EmulatorProfileError;
+use ugee_input::InputProfileError;
+use ugee_launch::LaunchPlanError;
 use ugee_library::GamelistImportError;
 use ugee_media::MediaResolveError;
 use ugee_orchestrator::CoordinatorError;
 use ugee_platforms::PlatformImportError;
-use ugee_emulator::EmulatorProfileError;
-use ugee_input::InputProfileError;
-use ugee_launch::LaunchPlanError;
-use ugee_binary::BinaryInspectError;
 
 /// Erros expostos pela fachada principal do UGEE.
 #[derive(Debug)]
@@ -36,16 +36,25 @@ impl fmt::Display for CoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::PlatformImport(source) => {
-                write!(f, "não foi possível carregar o catálogo de plataformas: {source}")
+                write!(
+                    f,
+                    "não foi possível carregar o catálogo de plataformas: {source}"
+                )
             }
             Self::SettingsImport(source) => {
                 write!(f, "não foi possível carregar as configurações: {source}")
             }
             Self::GamelistImport(source) => {
-                write!(f, "não foi possível carregar a biblioteca de jogos: {source}")
+                write!(
+                    f,
+                    "não foi possível carregar a biblioteca de jogos: {source}"
+                )
             }
             Self::MediaResolve(source) => {
-                write!(f, "não foi possível resolver as referências de mídia: {source}")
+                write!(
+                    f,
+                    "não foi possível resolver as referências de mídia: {source}"
+                )
             }
             Self::Coordinator(source) => {
                 write!(f, "falha na coordenação do UGEE: {source}")
@@ -56,15 +65,24 @@ impl fmt::Display for CoreError {
             Self::Query(source) => write!(f, "falha na consulta da biblioteca: {source}"),
             Self::Scan(source) => write!(f, "falha ao examinar a biblioteca: {source}"),
             Self::Reconcile(source) => write!(f, "falha ao reconciliar a biblioteca: {source}"),
-            Self::GamelistDraft(source) => write!(f, "falha ao gerar proposta da gamelist: {source}"),
-            Self::GamelistApply(source) => write!(f, "falha ao aplicar proposta da gamelist: {source}"),
+            Self::GamelistDraft(source) => {
+                write!(f, "falha ao gerar proposta da gamelist: {source}")
+            }
+            Self::GamelistApply(source) => {
+                write!(f, "falha ao aplicar proposta da gamelist: {source}")
+            }
             Self::EmulatorProfile(source) => write!(f, "falha no perfil de emulador: {source}"),
             Self::InputProfile(source) => write!(f, "falha no perfil de controle: {source}"),
             Self::LaunchPlan(source) => write!(f, "falha ao criar plano de execução: {source}"),
             Self::BinaryInspect(source) => write!(f, "falha na inspeção binária: {source}"),
-            Self::GameEntryNotFound { entry_index } => write!(f, "entrada de jogo não encontrada no índice {entry_index}"),
+            Self::GameEntryNotFound { entry_index } => {
+                write!(f, "entrada de jogo não encontrada no índice {entry_index}")
+            }
             Self::PlatformNotFound { platform_key } => {
-                write!(f, "a chave de plataforma '{platform_key}' não existe no catálogo")
+                write!(
+                    f,
+                    "a chave de plataforma '{platform_key}' não existe no catálogo"
+                )
             }
         }
     }

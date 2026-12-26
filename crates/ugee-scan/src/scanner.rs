@@ -4,13 +4,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use ugee_domain::{
-    GameCatalog, GameEntry, GameEntryKind, GameMedia, Platform,
-};
+use ugee_domain::{GameCatalog, GameEntry, GameEntryKind, GameMedia, Platform};
 
-use crate::{
-    ScanDiagnostic, ScanDiagnosticKind, ScanError, ScanOptions, ScanResult, ScanStats,
-};
+use crate::{ScanDiagnostic, ScanDiagnosticKind, ScanError, ScanOptions, ScanResult, ScanStats};
 
 /// Varre a pasta de uma plataforma e gera um catálogo em memória.
 ///
@@ -110,9 +106,7 @@ pub fn scan_platform(
             }
 
             if file_type.is_dir() {
-                let within_depth = options
-                    .max_depth
-                    .is_none_or(|maximum| depth < maximum);
+                let within_depth = options.max_depth.is_none_or(|maximum| depth < maximum);
 
                 if options.recursive && within_depth {
                     pending.push((path, depth + 1));
@@ -133,9 +127,7 @@ pub fn scan_platform(
         }
     }
 
-    accepted_files.sort_by_key(|path| {
-        relative_display_path(root, path).to_lowercase()
-    });
+    accepted_files.sort_by_key(|path| relative_display_path(root, path).to_lowercase());
 
     let entries = accepted_files
         .iter()
@@ -217,10 +209,8 @@ mod tests {
     impl TempDir {
         fn new(label: &str) -> Self {
             let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "ugee-scan-{label}-{}-{id}",
-                std::process::id()
-            ));
+            let path =
+                std::env::temp_dir().join(format!("ugee-scan-{label}-{}-{id}", std::process::id()));
             fs::create_dir_all(&path).unwrap();
             Self(path)
         }
@@ -244,11 +234,7 @@ mod tests {
             release: Some("1994".to_owned()),
             hardware: Some("console".to_owned()),
             rom_path_template: "~\\..\\roms\\saturn".to_owned(),
-            accepted_extensions: vec![
-                ".cue".to_owned(),
-                ".CHD".to_owned(),
-                ".m3u".to_owned(),
-            ],
+            accepted_extensions: vec![".cue".to_owned(), ".CHD".to_owned(), ".m3u".to_owned()],
             launch_command_template: String::new(),
             emulators: Vec::new(),
             platform_aliases: vec!["saturn".to_owned()],
@@ -314,11 +300,13 @@ mod tests {
         .unwrap();
 
         assert_eq!(recursive.stats.games_found, 2);
-        assert!(recursive
-            .catalog
-            .entries
-            .iter()
-            .any(|entry| entry.path == "./Disc 2/disc2.cue"));
+        assert!(
+            recursive
+                .catalog
+                .entries
+                .iter()
+                .any(|entry| entry.path == "./Disc 2/disc2.cue")
+        );
     }
 
     #[test]

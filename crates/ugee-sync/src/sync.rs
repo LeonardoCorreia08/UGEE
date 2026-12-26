@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use ugee_domain::{GameCatalog, GameEntryKind};
-use ugee_reconcile::{build_reconcile_plan, ReconcilePlan};
+use ugee_reconcile::{ReconcilePlan, build_reconcile_plan};
 
 use crate::{DraftOptions, DraftStats, GamelistDraft, GamelistDraftError};
 
@@ -43,9 +43,7 @@ pub fn build_gamelist_draft(
         .map(|item| item.source_index)
         .collect::<HashSet<_>>();
 
-    let mut entries = Vec::with_capacity(
-        existing.entries.len() + plan.added.len(),
-    );
+    let mut entries = Vec::with_capacity(existing.entries.len() + plan.added.len());
 
     let mut stats = DraftStats {
         existing_games: plan.stats.existing_games,
@@ -146,18 +144,19 @@ mod tests {
         let mut old = game("./same.cue", "Nome editado pelo usuário");
         old.description = Some("Descrição manual".to_owned());
         old.favorite = Some(true);
-        old.media.references.insert(
-            "image".to_owned(),
-            "./images/same.png".to_owned(),
-        );
-        old.extra_metadata.insert(
-            "region".to_owned(),
-            vec!["Europe".to_owned()],
-        );
+        old.media
+            .references
+            .insert("image".to_owned(), "./images/same.png".to_owned());
+        old.extra_metadata
+            .insert("region".to_owned(), vec!["Europe".to_owned()]);
 
         let existing = GameCatalog::new(
             "saturn",
-            vec![folder("./Extras"), old.clone(), game("./missing.cue", "Missing")],
+            vec![
+                folder("./Extras"),
+                old.clone(),
+                game("./missing.cue", "Missing"),
+            ],
         );
         let scanned = GameCatalog::new(
             "saturn",
@@ -165,13 +164,8 @@ mod tests {
         );
         let reconcile = plan(&existing, &scanned);
 
-        let draft = build_gamelist_draft(
-            &existing,
-            &scanned,
-            &reconcile,
-            &DraftOptions::default(),
-        )
-        .unwrap();
+        let draft = build_gamelist_draft(&existing, &scanned, &reconcile, &DraftOptions::default())
+            .unwrap();
 
         assert_eq!(draft.catalog.entries.len(), 4);
         assert_eq!(draft.catalog.entries[0], existing.entries[0]);
@@ -192,17 +186,16 @@ mod tests {
             "saturn",
             vec![game("./present.cue", "Present"), game("./gone.cue", "Gone")],
         );
-        let scanned = GameCatalog::new(
-            "saturn",
-            vec![game("./present.cue", "Present")],
-        );
+        let scanned = GameCatalog::new("saturn", vec![game("./present.cue", "Present")]);
         let reconcile = plan(&existing, &scanned);
 
         let draft = build_gamelist_draft(
             &existing,
             &scanned,
             &reconcile,
-            &DraftOptions { keep_missing: false },
+            &DraftOptions {
+                keep_missing: false,
+            },
         )
         .unwrap();
 
@@ -219,13 +212,8 @@ mod tests {
         let other = GameCatalog::new("saturn", vec![game("./other.cue", "Other")]);
         let stale_plan = plan(&existing, &scanned);
 
-        let error = build_gamelist_draft(
-            &existing,
-            &other,
-            &stale_plan,
-            &DraftOptions::default(),
-        )
-        .unwrap_err();
+        let error = build_gamelist_draft(&existing, &other, &stale_plan, &DraftOptions::default())
+            .unwrap_err();
 
         assert_eq!(error, GamelistDraftError::PlanDoesNotMatchCatalogs);
     }
@@ -239,13 +227,8 @@ mod tests {
         let scanned = GameCatalog::new("saturn", vec![game("./same.cue", "Scanned")]);
         let reconcile = plan(&existing, &scanned);
 
-        let error = build_gamelist_draft(
-            &existing,
-            &scanned,
-            &reconcile,
-            &DraftOptions::default(),
-        )
-        .unwrap_err();
+        let error = build_gamelist_draft(&existing, &scanned, &reconcile, &DraftOptions::default())
+            .unwrap_err();
 
         assert_eq!(error, GamelistDraftError::Conflicts { count: 1 });
     }
@@ -257,13 +240,8 @@ mod tests {
         let scanned = GameCatalog::new("saturn", vec![game("./one.cue", "One")]);
         let reconcile = plan(&existing, &scanned);
 
-        let draft = build_gamelist_draft(
-            &existing,
-            &scanned,
-            &reconcile,
-            &DraftOptions::default(),
-        )
-        .unwrap();
+        let draft = build_gamelist_draft(&existing, &scanned, &reconcile, &DraftOptions::default())
+            .unwrap();
 
         assert_eq!(draft.catalog.source_file, existing.source_file);
     }

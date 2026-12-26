@@ -29,7 +29,10 @@ impl EmulatorProfileCatalog {
     pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 
     pub fn new(profiles: Vec<EmulatorProfile>) -> Self {
-        Self { schema_version: Self::CURRENT_SCHEMA_VERSION, profiles }
+        Self {
+            schema_version: Self::CURRENT_SCHEMA_VERSION,
+            profiles,
+        }
     }
 
     pub fn profiles(&self) -> &[EmulatorProfile] {
@@ -37,7 +40,9 @@ impl EmulatorProfileCatalog {
     }
 
     pub fn find(&self, id: &str) -> Option<&EmulatorProfile> {
-        self.profiles.iter().find(|profile| profile.id.eq_ignore_ascii_case(id))
+        self.profiles
+            .iter()
+            .find(|profile| profile.id.eq_ignore_ascii_case(id))
     }
 
     pub fn load_json(path: impl AsRef<Path>) -> Result<Self, EmulatorProfileError> {
@@ -64,13 +69,23 @@ impl EmulatorProfileCatalog {
                 return Err(EmulatorProfileError::EmptyProfileId { index });
             }
             if !ids.insert(id.to_ascii_lowercase()) {
-                return Err(EmulatorProfileError::DuplicateProfileId { id: profile.id.clone() });
+                return Err(EmulatorProfileError::DuplicateProfileId {
+                    id: profile.id.clone(),
+                });
             }
             if profile.display_name.trim().is_empty() {
-                return Err(EmulatorProfileError::EmptyDisplayName { id: profile.id.clone() });
+                return Err(EmulatorProfileError::EmptyDisplayName {
+                    id: profile.id.clone(),
+                });
             }
-            if profile.command_template.as_deref().is_some_and(|value| value.trim().is_empty()) {
-                return Err(EmulatorProfileError::EmptyCommandTemplate { id: profile.id.clone() });
+            if profile
+                .command_template
+                .as_deref()
+                .is_some_and(|value| value.trim().is_empty())
+            {
+                return Err(EmulatorProfileError::EmptyCommandTemplate {
+                    id: profile.id.clone(),
+                });
             }
             validate_unique_values(&profile.supported_platforms, &profile.id)?;
             validate_unique_values(&profile.supported_cores, &profile.id)?;
@@ -86,7 +101,9 @@ impl EmulatorProfileCatalog {
     ) -> Result<&'a EmulatorProfile, EmulatorProfileError> {
         self.validate()?;
 
-        let binding = platform.emulators.iter()
+        let binding = platform
+            .emulators
+            .iter()
             .find(|item| item.id.eq_ignore_ascii_case(emulator_id))
             .ok_or_else(|| EmulatorProfileError::EmulatorNotBoundToPlatform {
                 platform_id: platform.id.clone(),
@@ -106,7 +123,10 @@ impl EmulatorProfileCatalog {
                 });
             }
             (false, Some(core))
-                if !binding.cores.iter().any(|item| item.id.eq_ignore_ascii_case(core)) =>
+                if !binding
+                    .cores
+                    .iter()
+                    .any(|item| item.id.eq_ignore_ascii_case(core)) =>
             {
                 return Err(EmulatorProfileError::CoreNotBoundToEmulator {
                     emulator_id: emulator_id.to_owned(),
@@ -116,11 +136,17 @@ impl EmulatorProfileCatalog {
             _ => {}
         }
 
-        let profile = self.find(emulator_id)
-            .ok_or_else(|| EmulatorProfileError::ProfileNotFound { id: emulator_id.to_owned() })?;
+        let profile =
+            self.find(emulator_id)
+                .ok_or_else(|| EmulatorProfileError::ProfileNotFound {
+                    id: emulator_id.to_owned(),
+                })?;
 
         if !profile.supported_platforms.is_empty()
-            && !profile.supported_platforms.iter().any(|id| id.eq_ignore_ascii_case(&platform.id))
+            && !profile
+                .supported_platforms
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(&platform.id))
         {
             return Err(EmulatorProfileError::PlatformNotSupported {
                 profile_id: profile.id.clone(),
@@ -135,7 +161,11 @@ impl EmulatorProfileCatalog {
                     core_id: String::new(),
                 });
             };
-            if !profile.supported_cores.iter().any(|id| id.eq_ignore_ascii_case(core)) {
+            if !profile
+                .supported_cores
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(core))
+            {
                 return Err(EmulatorProfileError::CoreNotSupported {
                     profile_id: profile.id.clone(),
                     core_id: core.to_owned(),

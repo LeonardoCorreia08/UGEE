@@ -1,30 +1,23 @@
-use std::{
-    env,
-    error::Error,
-    fs,
-    io,
-    path::PathBuf,
-    process,
-};
+use std::{env, error::Error, fs, io, path::PathBuf, process};
+use ugee_apply::{ApplyOptions, apply_gamelist_draft};
+use ugee_audit::{AuditOptions, audit_catalog};
+use ugee_binary::BinaryInspector;
 use ugee_config::parse_settings_from_file;
 use ugee_domain::PlatformCatalog;
-use ugee_library::parse_gamelist_from_file;
-use ugee_launch::{build_launch_plan, LaunchPlan, LaunchSelection};
-use ugee_runtime::{LaunchRuntime, RuntimeBindings};
-use ugee_media::MediaResolver;
-use ugee_platforms::parse_platforms_from_file;
-use ugee_scan::{scan_platform, ScanOptions, ScanResult};
-use ugee_reconcile::{build_reconcile_plan, PathComparison, ReconcileOptions};
-use ugee_sync::{build_gamelist_draft, serialize_gamelist_xml, DraftOptions, GamelistDraft};
-use ugee_apply::{apply_gamelist_draft, ApplyOptions};
-use ugee_audit::{audit_catalog, AuditOptions};
 use ugee_emulator::EmulatorProfileCatalog;
 use ugee_input::InputProfileCatalog;
-use ugee_binary::BinaryInspector;
+use ugee_launch::{LaunchPlan, LaunchSelection, build_launch_plan};
+use ugee_library::parse_gamelist_from_file;
+use ugee_media::MediaResolver;
+use ugee_platforms::parse_platforms_from_file;
 use ugee_recompiler::{
-    analyze_file, inspect_container, recompile_file, AnalysisOptions, ConsoleTarget,
-    HostAbi, RecompileOptions, SnesMapping,
+    AnalysisOptions, ConsoleTarget, HostAbi, RecompileOptions, SnesMapping, analyze_file,
+    inspect_container, recompile_file,
 };
+use ugee_reconcile::{PathComparison, ReconcileOptions, build_reconcile_plan};
+use ugee_runtime::{LaunchRuntime, RuntimeBindings};
+use ugee_scan::{ScanOptions, ScanResult, scan_platform};
+use ugee_sync::{DraftOptions, GamelistDraft, build_gamelist_draft, serialize_gamelist_xml};
 
 fn main() {
     if let Err(error) = run() {
@@ -118,7 +111,6 @@ fn run_platforms(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-
 fn run_binary(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
     let Some(input) = iter.next() else {
@@ -152,11 +144,17 @@ fn run_binary(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     println!("Método: {:?}", identification.method);
     println!(
         "Arquitetura: {}",
-        identification.architecture.map(|value| format!("{value:?}")).unwrap_or_else(|| "não identificada".to_owned())
+        identification
+            .architecture
+            .map(|value| format!("{value:?}"))
+            .unwrap_or_else(|| "não identificada".to_owned())
     );
     println!(
         "Endianness: {}",
-        identification.endianness.map(|value| format!("{value:?}")).unwrap_or_else(|| "não identificada".to_owned())
+        identification
+            .endianness
+            .map(|value| format!("{value:?}"))
+            .unwrap_or_else(|| "não identificada".to_owned())
     );
     println!("SHA-256: {}", report.sha256);
 
@@ -212,9 +210,7 @@ fn run_settings(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(path));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
@@ -278,19 +274,15 @@ fn run_games(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(path));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
 
-    let platform_id = platform_id.ok_or_else(|| {
-        invalid_input("o comando games exige --platform <id>")
-    })?;
-    let systems_path = systems_path.ok_or_else(|| {
-        invalid_input("o comando games exige --systems <es_systems.cfg>")
-    })?;
+    let platform_id =
+        platform_id.ok_or_else(|| invalid_input("o comando games exige --platform <id>"))?;
+    let systems_path = systems_path
+        .ok_or_else(|| invalid_input("o comando games exige --systems <es_systems.cfg>"))?;
 
     let platforms = parse_platforms_from_file(systems_path)?;
     validate_platform(&platforms, &platform_id)?;
@@ -321,7 +313,6 @@ fn run_games(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
 
     Ok(())
 }
-
 
 fn run_media(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
@@ -361,19 +352,15 @@ fn run_media(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(path));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
 
-    let platform_id = platform_id.ok_or_else(|| {
-        invalid_input("o comando media exige --platform <id>")
-    })?;
-    let systems_path = systems_path.ok_or_else(|| {
-        invalid_input("o comando media exige --systems <es_systems.cfg>")
-    })?;
+    let platform_id =
+        platform_id.ok_or_else(|| invalid_input("o comando media exige --platform <id>"))?;
+    let systems_path = systems_path
+        .ok_or_else(|| invalid_input("o comando media exige --systems <es_systems.cfg>"))?;
 
     let platforms = parse_platforms_from_file(systems_path)?;
     validate_platform(&platforms, &platform_id)?;
@@ -412,8 +399,6 @@ fn run_media(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-
-
 fn run_audit(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
     let Some(gamelist_path) = iter.next() else {
@@ -449,15 +434,13 @@ fn run_audit(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(value));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
 
-    let platform_id = platform_id
-        .ok_or_else(|| invalid_input("o comando audit exige --platform <id>"))?;
+    let platform_id =
+        platform_id.ok_or_else(|| invalid_input("o comando audit exige --platform <id>"))?;
     if !check_game_paths && !check_media_references {
         return Err(invalid_input(
             "a auditoria precisa verificar caminhos de jogos, mídias ou ambos",
@@ -484,19 +467,43 @@ fn run_audit(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     println!("Jogos verificados: {}", stats.games_checked);
     println!("Arquivos de jogos encontrados: {}", stats.game_files_found);
     println!("Arquivos de jogos ausentes: {}", stats.game_files_missing);
-    println!("Caminhos de jogos inacessíveis: {}", stats.game_files_inaccessible);
-    println!("Caminhos de jogos apontando para diretórios: {}", stats.game_paths_directories);
-    println!("Caminhos de jogos de tipo inesperado: {}", stats.game_paths_other);
+    println!(
+        "Caminhos de jogos inacessíveis: {}",
+        stats.game_files_inaccessible
+    );
+    println!(
+        "Caminhos de jogos apontando para diretórios: {}",
+        stats.game_paths_directories
+    );
+    println!(
+        "Caminhos de jogos de tipo inesperado: {}",
+        stats.game_paths_other
+    );
     println!("Caminhos de jogos inválidos: {}", stats.game_paths_invalid);
-    println!("Caminhos de jogos duplicados: {}", stats.duplicate_game_paths);
-    println!("Referências de mídia verificadas: {}", stats.media_references_checked);
+    println!(
+        "Caminhos de jogos duplicados: {}",
+        stats.duplicate_game_paths
+    );
+    println!(
+        "Referências de mídia verificadas: {}",
+        stats.media_references_checked
+    );
     println!("Arquivos de mídia encontrados: {}", stats.media_files_found);
     println!("Mídias ausentes: {}", stats.media_missing);
-    println!("Mídias apontando para diretórios: {}", stats.media_directories);
+    println!(
+        "Mídias apontando para diretórios: {}",
+        stats.media_directories
+    );
     println!("Mídias inacessíveis: {}", stats.media_inaccessible);
     println!("Mídias de tipo inesperado: {}", stats.media_other);
-    println!("Referências de mídia inválidas: {}", stats.media_paths_invalid);
-    println!("Ocorrências: {} ({} erros, {} avisos)", stats.findings, stats.errors, stats.warnings);
+    println!(
+        "Referências de mídia inválidas: {}",
+        stats.media_paths_invalid
+    );
+    println!(
+        "Ocorrências: {} ({} erros, {} avisos)",
+        stats.findings, stats.errors, stats.warnings
+    );
 
     for finding in &report.findings {
         let severity = match finding.severity {
@@ -524,7 +531,6 @@ fn run_audit(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     println!("Auditoria somente de leitura: nenhum arquivo foi modificado.");
     Ok(())
 }
-
 
 fn run_scan(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
@@ -580,15 +586,13 @@ fn run_scan(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(value));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
 
-    let platform_id = platform_id
-        .ok_or_else(|| invalid_input("o comando scan exige --platform <id>"))?;
+    let platform_id =
+        platform_id.ok_or_else(|| invalid_input("o comando scan exige --platform <id>"))?;
     let root_dir =
         root_dir.ok_or_else(|| invalid_input("o comando scan exige --root <diretorio>"))?;
 
@@ -635,12 +639,24 @@ fn run_scan(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     println!("UGEE — varredura de biblioteca");
     println!("Plataforma: {} ({})", platform.full_name, platform.id);
     println!("Diretório: {}", root_dir.display());
-    println!("Diretórios examinados: {}", result.stats.directories_scanned);
+    println!(
+        "Diretórios examinados: {}",
+        result.stats.directories_scanned
+    );
     println!("Arquivos examinados: {}", result.stats.files_examined);
     println!("Jogos encontrados: {}", result.stats.games_found);
-    println!("Arquivos com extensão não aceita: {}", result.stats.unsupported_files);
-    println!("Entradas ocultas ignoradas: {}", result.stats.hidden_entries_skipped);
-    println!("Links simbólicos ignorados: {}", result.stats.symbolic_links_skipped);
+    println!(
+        "Arquivos com extensão não aceita: {}",
+        result.stats.unsupported_files
+    );
+    println!(
+        "Entradas ocultas ignoradas: {}",
+        result.stats.hidden_entries_skipped
+    );
+    println!(
+        "Links simbólicos ignorados: {}",
+        result.stats.symbolic_links_skipped
+    );
     println!("Erros de leitura: {}", result.stats.read_errors);
 
     for diagnostic in &result.diagnostics {
@@ -658,7 +674,6 @@ fn run_scan(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     println!("Nenhum arquivo foi modificado; nenhum processo foi iniciado.");
     Ok(())
 }
-
 
 fn run_reconcile(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
@@ -682,9 +697,7 @@ fn run_reconcile(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(path));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
@@ -719,7 +732,6 @@ fn run_reconcile(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-
 fn run_draft(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
     let Some(gamelist_input) = iter.next() else {
@@ -751,17 +763,16 @@ fn run_draft(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(path));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
 
     let xml_output = xml_output
         .ok_or_else(|| invalid_input("o comando draft exige --output <gamelist.proposta.xml>"))?;
-    let json_output = json_output
-        .ok_or_else(|| invalid_input("o comando draft exige --json <resumo.json> para permitir aplicação segura"))?;
+    let json_output = json_output.ok_or_else(|| {
+        invalid_input("o comando draft exige --json <resumo.json> para permitir aplicação segura")
+    })?;
 
     // Não substitui o XML original nem qualquer destino já existente.
     if xml_output.exists() {
@@ -799,8 +810,7 @@ fn run_draft(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let reconcile_options = ReconcileOptions {
         path_comparison: comparison,
     };
-    let reconcile_plan =
-        build_reconcile_plan(&existing, &scan_result.catalog, &reconcile_options)?;
+    let reconcile_plan = build_reconcile_plan(&existing, &scan_result.catalog, &reconcile_options)?;
 
     let draft = build_gamelist_draft(
         &existing,
@@ -816,13 +826,19 @@ fn run_draft(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
 
     println!("UGEE — proposta de atualização da gamelist");
     println!("Plataforma: {}", draft.catalog.platform_id);
-    println!("Correspondentes preservados: {}", draft.stats.matched_preserved);
+    println!(
+        "Correspondentes preservados: {}",
+        draft.stats.matched_preserved
+    );
     println!("Novos jogos incluídos: {}", draft.stats.added_included);
     println!("Jogos ausentes mantidos: {}", draft.stats.missing_retained);
     println!("Jogos ausentes omitidos: {}", draft.stats.missing_omitted);
     println!("Pastas preservadas: {}", draft.stats.folders_preserved);
     println!("Total de jogos na proposta: {}", draft.stats.output_games);
-    println!("Total de entradas na proposta: {}", draft.stats.output_entries);
+    println!(
+        "Total de entradas na proposta: {}",
+        draft.stats.output_entries
+    );
     println!("XML proposto: {}", xml_output.display());
     println!("O gamelist.xml original não foi alterado.");
 
@@ -841,10 +857,7 @@ fn write_new_file(path: &PathBuf, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn write_new_json<T: serde::Serialize>(
-    path: &PathBuf,
-    value: &T,
-) -> Result<(), Box<dyn Error>> {
+fn write_new_json<T: serde::Serialize>(path: &PathBuf, value: &T) -> Result<(), Box<dyn Error>> {
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -876,9 +889,7 @@ fn run_apply(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 backup_path = Some(PathBuf::from(path));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
@@ -915,7 +926,6 @@ fn run_apply(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     println!("A proposta foi aplicada após validar a origem e o XML.");
     Ok(())
 }
-
 
 fn run_plan(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
@@ -972,17 +982,14 @@ fn run_plan(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(value));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
 
-    let platform_id = platform_id
-        .ok_or_else(|| invalid_input("o comando plan exige --platform <id>"))?;
-    let rom_path =
-        rom_path.ok_or_else(|| invalid_input("o comando plan exige --rom <caminho>"))?;
+    let platform_id =
+        platform_id.ok_or_else(|| invalid_input("o comando plan exige --platform <id>"))?;
+    let rom_path = rom_path.ok_or_else(|| invalid_input("o comando plan exige --rom <caminho>"))?;
     let emulator_id =
         emulator_id.ok_or_else(|| invalid_input("o comando plan exige --emulator <id>"))?;
 
@@ -1051,10 +1058,16 @@ fn run_plan(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     println!("UGEE — plano de execução");
     println!("Plataforma: {}", plan.platform_id);
     println!("Chave: {}", plan.platform_key);
-    println!("Jogo: {}", plan.game_name.as_deref().unwrap_or(&plan.game_path));
+    println!(
+        "Jogo: {}",
+        plan.game_name.as_deref().unwrap_or(&plan.game_path)
+    );
     println!("ROM: {}", plan.game_path);
     println!("Emulador: {}", plan.emulator_id);
-    println!("Núcleo: {}", plan.core_id.as_deref().unwrap_or("(não aplicável)"));
+    println!(
+        "Núcleo: {}",
+        plan.core_id.as_deref().unwrap_or("(não aplicável)")
+    );
     println!("Origem do comando: {:?}", plan.command_template_source);
     println!("Estado dos vínculos: {:?}", plan.readiness);
 
@@ -1086,14 +1099,12 @@ fn run_prepare(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
         match argument.to_string_lossy().as_ref() {
             "--set" => {
                 let Some(specification) = iter.next() else {
-                    return Err(invalid_input(
-                        "informe PLACEHOLDER=VALOR depois de --set",
-                    ));
+                    return Err(invalid_input("informe PLACEHOLDER=VALOR depois de --set"));
                 };
                 let specification = specification.to_string_lossy();
-                let (name, value) = specification.split_once('=').ok_or_else(|| {
-                    invalid_input("--set exige o formato PLACEHOLDER=VALOR")
-                })?;
+                let (name, value) = specification
+                    .split_once('=')
+                    .ok_or_else(|| invalid_input("--set exige o formato PLACEHOLDER=VALOR"))?;
                 if name.trim().is_empty() {
                     return Err(invalid_input("o nome do placeholder não pode ser vazio"));
                 }
@@ -1106,9 +1117,7 @@ fn run_prepare(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
                 json_output = Some(PathBuf::from(path));
             }
             other => {
-                return Err(invalid_input(format!(
-                    "argumento não reconhecido: {other}"
-                )));
+                return Err(invalid_input(format!("argumento não reconhecido: {other}")));
             }
         }
     }
@@ -1134,11 +1143,12 @@ fn run_prepare(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-
 fn run_emulators(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
     let Some(input) = iter.next() else {
-        return Err(invalid_input("informe o caminho do JSON de perfis de emuladores"));
+        return Err(invalid_input(
+            "informe o caminho do JSON de perfis de emuladores",
+        ));
     };
     let mut json_output = None;
     while let Some(argument) = iter.next() {
@@ -1154,8 +1164,11 @@ fn run_emulators(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     }
 
     let catalog = EmulatorProfileCatalog::load_json(PathBuf::from(input))?;
-    let core_restrictions: usize = catalog.profiles().iter()
-        .map(|profile| profile.supported_cores.len()).sum();
+    let core_restrictions: usize = catalog
+        .profiles()
+        .iter()
+        .map(|profile| profile.supported_cores.len())
+        .sum();
     println!("UGEE — perfis de emuladores");
     println!("Perfis válidos: {}", catalog.profiles().len());
     for profile in catalog.profiles() {
@@ -1172,7 +1185,9 @@ fn run_emulators(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
 fn run_input_check(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
     let mut iter = args.into_iter();
     let Some(input) = iter.next() else {
-        return Err(invalid_input("informe o caminho do JSON de perfis de controle"));
+        return Err(invalid_input(
+            "informe o caminho do JSON de perfis de controle",
+        ));
     };
     let mut json_output = None;
     while let Some(argument) = iter.next() {
@@ -1188,8 +1203,11 @@ fn run_input_check(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> 
     }
 
     let catalog = InputProfileCatalog::load_json(PathBuf::from(input))?;
-    let total_bindings: usize = catalog.profiles().iter()
-        .map(|profile| profile.bindings.len()).sum();
+    let total_bindings: usize = catalog
+        .profiles()
+        .iter()
+        .map(|profile| profile.bindings.len())
+        .sum();
     println!("UGEE — validação de perfis de controle");
     println!("Perfis válidos: {}", catalog.profiles().len());
     println!("Mapeamentos validados: {total_bindings}");
@@ -1201,13 +1219,14 @@ fn run_input_check(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
-
 fn parse_console_target(value: &str) -> Result<ConsoleTarget, Box<dyn Error>> {
     match value.to_ascii_lowercase().as_str() {
         "snes" => Ok(ConsoleTarget::Snes),
         "psx" | "playstation" => Ok(ConsoleTarget::Psx),
         "atari2600" | "atari-2600" | "a26" => Ok(ConsoleTarget::Atari2600),
-        _ => Err(invalid_input(format!("alvo inválido '{value}'; use snes, psx ou atari2600"))),
+        _ => Err(invalid_input(format!(
+            "alvo inválido '{value}'; use snes, psx ou atari2600"
+        ))),
     }
 }
 
@@ -1221,107 +1240,276 @@ fn parse_snes_mapping(value: &str) -> Result<SnesMapping, Box<dyn Error>> {
 }
 
 fn run_container(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
-    let mut iter=args.into_iter();
-    let Some(input)=iter.next() else {return Err(invalid_input("informe o caminho do container CUE, ISO, CHD ou PBP"));};
-    let mut json_output=None;
-    while let Some(arg)=iter.next() {
-        if arg=="--json" { let Some(path)=iter.next() else{return Err(invalid_input("informe o caminho depois de --json"));}; json_output=Some(PathBuf::from(path)); }
-        else {return Err(invalid_input(format!("argumento não reconhecido: {}",arg.to_string_lossy())));}
+    let mut iter = args.into_iter();
+    let Some(input) = iter.next() else {
+        return Err(invalid_input(
+            "informe o caminho do container CUE, ISO, CHD ou PBP",
+        ));
+    };
+    let mut json_output = None;
+    while let Some(arg) = iter.next() {
+        if arg == "--json" {
+            let Some(path) = iter.next() else {
+                return Err(invalid_input("informe o caminho depois de --json"));
+            };
+            json_output = Some(PathBuf::from(path));
+        } else {
+            return Err(invalid_input(format!(
+                "argumento não reconhecido: {}",
+                arg.to_string_lossy()
+            )));
+        }
     }
-    let report=inspect_container(PathBuf::from(input))?;
+    let report = inspect_container(PathBuf::from(input))?;
     println!("UGEE — inventário de container");
-    println!("Arquivo: {}",report.source);
-    println!("Tipo: {:?}",report.kind);
-    println!("Tamanho: {} bytes",report.file_size);
-    if let Some(sector)=report.logical_sector_size {println!("Setor lógico: {sector} bytes");}
-    println!("Faixas: {}",report.tracks.len());
-    for track in &report.tracks {println!("  Track {:02}: {} — {} ({})",track.number,track.mode,track.file,if track.file_exists{"presente"}else{"ausente"});}
-    println!("Arquivos ISO: {}",report.files.len());
-    for file in report.files.iter().take(40) {println!("  {}{} — LBA {}, {} bytes",if file.is_directory{"[DIR] "}else{""},file.path,file.extent_lba,file.size_bytes);}
-    for section in &report.sections {println!("  Seção {} — offset 0x{:X}, {} bytes",section.0,section.1,section.2);}
-    for warning in &report.warnings {println!("Aviso: {warning}");}
-    if let Some(path)=json_output {write_json(&path,&report)?;}
+    println!("Arquivo: {}", report.source);
+    println!("Tipo: {:?}", report.kind);
+    println!("Tamanho: {} bytes", report.file_size);
+    if let Some(sector) = report.logical_sector_size {
+        println!("Setor lógico: {sector} bytes");
+    }
+    println!("Faixas: {}", report.tracks.len());
+    for track in &report.tracks {
+        println!(
+            "  Track {:02}: {} — {} ({})",
+            track.number,
+            track.mode,
+            track.file,
+            if track.file_exists {
+                "presente"
+            } else {
+                "ausente"
+            }
+        );
+    }
+    println!("Arquivos ISO: {}", report.files.len());
+    for file in report.files.iter().take(40) {
+        println!(
+            "  {}{} — LBA {}, {} bytes",
+            if file.is_directory { "[DIR] " } else { "" },
+            file.path,
+            file.extent_lba,
+            file.size_bytes
+        );
+    }
+    for section in &report.sections {
+        println!(
+            "  Seção {} — offset 0x{:X}, {} bytes",
+            section.0, section.1, section.2
+        );
+    }
+    for warning in &report.warnings {
+        println!("Aviso: {warning}");
+    }
+    if let Some(path) = json_output {
+        write_json(&path, &report)?;
+    }
     Ok(())
 }
 
 fn run_binary_analysis(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
-    let mut iter=args.into_iter();
-    let Some(input)=iter.next() else{return Err(invalid_input("informe o caminho da ROM ou executável"));};
-    let mut target=None; let mut json_output=None;
-    let mut options=AnalysisOptions::for_target(ConsoleTarget::Psx);
-    while let Some(arg)=iter.next() {
-        let name=arg.to_string_lossy();
+    let mut iter = args.into_iter();
+    let Some(input) = iter.next() else {
+        return Err(invalid_input("informe o caminho da ROM ou executável"));
+    };
+    let mut target = None;
+    let mut json_output = None;
+    let mut options = AnalysisOptions::for_target(ConsoleTarget::Psx);
+    while let Some(arg) = iter.next() {
+        let name = arg.to_string_lossy();
         match name.as_ref() {
-            "--target"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe snes, psx ou atari2600 depois de --target"));}; let t=parse_console_target(&v.to_string_lossy())?; target=Some(t); options=AnalysisOptions::for_target(t);}
-            "--mapping"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe lorom, hirom ou exhirom"));};options.snes_mapping_override=Some(parse_snes_mapping(&v.to_string_lossy())?);}
-            "--a-width"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe 8 ou 16"));};options.snes_accumulator_8bit=parse_width(&v.to_string_lossy())?==8;}
-            "--x-width"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe 8 ou 16"));};options.snes_index_8bit=parse_width(&v.to_string_lossy())?==8;}
-            "--native-mode"=>options.snes_emulation_mode=false,
-            "--max-code-bytes"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe um limite de bytes"));};options.max_code_bytes=v.to_string_lossy().parse()?;}
-            "--max-instructions"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe um limite de instruções"));};options.max_instructions=v.to_string_lossy().parse()?;}
-            "--json"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe o caminho depois de --json"));};json_output=Some(PathBuf::from(v));}
-            _=>return Err(invalid_input(format!("argumento não reconhecido: {name}"))),
+            "--target" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input(
+                        "informe snes, psx ou atari2600 depois de --target",
+                    ));
+                };
+                let t = parse_console_target(&v.to_string_lossy())?;
+                target = Some(t);
+                options = AnalysisOptions::for_target(t);
+            }
+            "--mapping" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe lorom, hirom ou exhirom"));
+                };
+                options.snes_mapping_override = Some(parse_snes_mapping(&v.to_string_lossy())?);
+            }
+            "--a-width" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe 8 ou 16"));
+                };
+                options.snes_accumulator_8bit = parse_width(&v.to_string_lossy())? == 8;
+            }
+            "--x-width" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe 8 ou 16"));
+                };
+                options.snes_index_8bit = parse_width(&v.to_string_lossy())? == 8;
+            }
+            "--native-mode" => options.snes_emulation_mode = false,
+            "--max-code-bytes" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe um limite de bytes"));
+                };
+                options.max_code_bytes = v.to_string_lossy().parse()?;
+            }
+            "--max-instructions" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe um limite de instruções"));
+                };
+                options.max_instructions = v.to_string_lossy().parse()?;
+            }
+            "--json" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe o caminho depois de --json"));
+                };
+                json_output = Some(PathBuf::from(v));
+            }
+            _ => return Err(invalid_input(format!("argumento não reconhecido: {name}"))),
         }
     }
-    let target=target.ok_or_else(||invalid_input("informe --target snes, --target psx ou --target atari2600"))?;
-    let report=analyze_file(PathBuf::from(input),&options)?;
+    let target = target.ok_or_else(|| {
+        invalid_input("informe --target snes, --target psx ou --target atari2600")
+    })?;
+    let report = analyze_file(PathBuf::from(input), &options)?;
     println!("UGEE — análise binária/recompilação estática");
-    println!("Alvo: {:?}",target);
-    println!("Entrada: 0x{:X}",report.program_image.entry_point);
-    println!("Arquitetura: {}",report.isa.name);
-    println!("Instruções decodificadas: {}",report.instructions.len());
-    println!("Blocos básicos: {}",report.basic_blocks.len());
-    println!("Símbolos: {}",report.symbols.len());
-    println!("Seções: {}",report.program_image.sections.len());
-    if let Some(container)=&report.container {println!("Container: {:?}; arquivos indexados: {}",container.kind,container.files.len());}
-    for warning in &report.warnings {println!("Aviso: {warning}");}
-    if let Some(path)=json_output {write_json(&path,&report)?;}
+    println!("Alvo: {:?}", target);
+    println!("Entrada: 0x{:X}", report.program_image.entry_point);
+    println!("Arquitetura: {}", report.isa.name);
+    println!("Instruções decodificadas: {}", report.instructions.len());
+    println!("Blocos básicos: {}", report.basic_blocks.len());
+    println!("Símbolos: {}", report.symbols.len());
+    println!("Seções: {}", report.program_image.sections.len());
+    if let Some(container) = &report.container {
+        println!(
+            "Container: {:?}; arquivos indexados: {}",
+            container.kind,
+            container.files.len()
+        );
+    }
+    for warning in &report.warnings {
+        println!("Aviso: {warning}");
+    }
+    if let Some(path) = json_output {
+        write_json(&path, &report)?;
+    }
     Ok(())
 }
 
-fn parse_width(value:&str)->Result<u8,Box<dyn Error>> {
-    match value {"8"=>Ok(8),"16"=>Ok(16),_=>Err(invalid_input("largura deve ser 8 ou 16"))}
+fn parse_width(value: &str) -> Result<u8, Box<dyn Error>> {
+    match value {
+        "8" => Ok(8),
+        "16" => Ok(16),
+        _ => Err(invalid_input("largura deve ser 8 ou 16")),
+    }
 }
 
 fn run_recompile(args: Vec<std::ffi::OsString>) -> Result<(), Box<dyn Error>> {
-    let mut iter=args.into_iter();
-    let Some(input)=iter.next() else{return Err(invalid_input("informe o caminho da ROM ou executável"));};
-    let mut target=None; let mut output=None; let mut json_output=None; let mut abi=HostAbi::WindowsX64;
-    let mut options=AnalysisOptions::for_target(ConsoleTarget::Psx);
-    while let Some(arg)=iter.next() {
-        let name=arg.to_string_lossy();
+    let mut iter = args.into_iter();
+    let Some(input) = iter.next() else {
+        return Err(invalid_input("informe o caminho da ROM ou executável"));
+    };
+    let mut target = None;
+    let mut output = None;
+    let mut json_output = None;
+    let mut abi = HostAbi::WindowsX64;
+    let mut options = AnalysisOptions::for_target(ConsoleTarget::Psx);
+    while let Some(arg) = iter.next() {
+        let name = arg.to_string_lossy();
         match name.as_ref() {
-            "--target"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe snes, psx ou atari2600"));};let t=parse_console_target(&v.to_string_lossy())?;target=Some(t);options=AnalysisOptions::for_target(t);}
-            "--output"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe o diretório depois de --output"));};output=Some(PathBuf::from(v));}
-            "--abi"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe windows_x64 ou system_v"));};abi=match v.to_string_lossy().to_ascii_lowercase().as_str(){"windows"|"windows_x64"=>HostAbi::WindowsX64,"sysv"|"system_v"=>HostAbi::SystemV,_=>return Err(invalid_input("ABI deve ser windows_x64 ou system_v"))};}
-            "--mapping"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe lorom, hirom ou exhirom"));};options.snes_mapping_override=Some(parse_snes_mapping(&v.to_string_lossy())?);}
-            "--a-width"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe 8 ou 16"));};options.snes_accumulator_8bit=parse_width(&v.to_string_lossy())?==8;}
-            "--x-width"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe 8 ou 16"));};options.snes_index_8bit=parse_width(&v.to_string_lossy())?==8;}
-            "--native-mode"=>options.snes_emulation_mode=false,
-            "--max-code-bytes"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe um limite de bytes"));};options.max_code_bytes=v.to_string_lossy().parse()?;}
-            "--max-instructions"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe um limite de instruções"));};options.max_instructions=v.to_string_lossy().parse()?;}
-            "--json"=>{let Some(v)=iter.next() else{return Err(invalid_input("informe o caminho depois de --json"));};json_output=Some(PathBuf::from(v));}
-            _=>return Err(invalid_input(format!("argumento não reconhecido: {name}"))),
+            "--target" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe snes, psx ou atari2600"));
+                };
+                let t = parse_console_target(&v.to_string_lossy())?;
+                target = Some(t);
+                options = AnalysisOptions::for_target(t);
+            }
+            "--output" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe o diretório depois de --output"));
+                };
+                output = Some(PathBuf::from(v));
+            }
+            "--abi" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe windows_x64 ou system_v"));
+                };
+                abi = match v.to_string_lossy().to_ascii_lowercase().as_str() {
+                    "windows" | "windows_x64" => HostAbi::WindowsX64,
+                    "sysv" | "system_v" => HostAbi::SystemV,
+                    _ => return Err(invalid_input("ABI deve ser windows_x64 ou system_v")),
+                };
+            }
+            "--mapping" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe lorom, hirom ou exhirom"));
+                };
+                options.snes_mapping_override = Some(parse_snes_mapping(&v.to_string_lossy())?);
+            }
+            "--a-width" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe 8 ou 16"));
+                };
+                options.snes_accumulator_8bit = parse_width(&v.to_string_lossy())? == 8;
+            }
+            "--x-width" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe 8 ou 16"));
+                };
+                options.snes_index_8bit = parse_width(&v.to_string_lossy())? == 8;
+            }
+            "--native-mode" => options.snes_emulation_mode = false,
+            "--max-code-bytes" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe um limite de bytes"));
+                };
+                options.max_code_bytes = v.to_string_lossy().parse()?;
+            }
+            "--max-instructions" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe um limite de instruções"));
+                };
+                options.max_instructions = v.to_string_lossy().parse()?;
+            }
+            "--json" => {
+                let Some(v) = iter.next() else {
+                    return Err(invalid_input("informe o caminho depois de --json"));
+                };
+                json_output = Some(PathBuf::from(v));
+            }
+            _ => return Err(invalid_input(format!("argumento não reconhecido: {name}"))),
         }
     }
-    let target=target.ok_or_else(||invalid_input("informe --target snes, --target psx ou --target atari2600"))?;
-    let output=output.ok_or_else(||invalid_input("informe --output <diretório>"))?;
-    let result=recompile_file(PathBuf::from(input),&RecompileOptions{analysis:options,host_abi:abi,output})?;
+    let target = target.ok_or_else(|| {
+        invalid_input("informe --target snes, --target psx ou --target atari2600")
+    })?;
+    let output = output.ok_or_else(|| invalid_input("informe --output <diretório>"))?;
+    let result = recompile_file(
+        PathBuf::from(input),
+        &RecompileOptions {
+            analysis: options,
+            host_abi: abi,
+            output,
+        },
+    )?;
     println!("UGEE — recompilação de blocos nativos");
-    println!("Alvo: {:?}",target);
-    println!("Blocos nativos: {}",result.native_blocks);
-    println!("Blocos no interpretador de referência: {}",result.fallback_blocks);
-    println!("Código gerado: {} bytes",result.native_code_bytes);
-    println!("Diretório: {}",result.output_directory);
-    println!("SHA-256 da origem: {}",result.source_sha256);
-    if let Some(path)=json_output {write_json(&path,&result)?;}
+    println!("Alvo: {:?}", target);
+    println!("Blocos nativos: {}", result.native_blocks);
+    println!(
+        "Blocos no interpretador de referência: {}",
+        result.fallback_blocks
+    );
+    println!("Código gerado: {} bytes", result.native_code_bytes);
+    println!("Diretório: {}", result.output_directory);
+    println!("SHA-256 da origem: {}", result.source_sha256);
+    if let Some(path) = json_output {
+        write_json(&path, &result)?;
+    }
     Ok(())
 }
 
-fn validate_platform(
-    platforms: &PlatformCatalog,
-    platform_id: &str,
-) -> Result<(), Box<dyn Error>> {
+fn validate_platform(platforms: &PlatformCatalog, platform_id: &str) -> Result<(), Box<dyn Error>> {
     let matches = platforms.find_all_by_id(platform_id).count();
 
     match matches {
@@ -1338,10 +1526,7 @@ fn validate_platform(
     }
 }
 
-fn write_json<T: serde::Serialize>(
-    output_path: &PathBuf,
-    value: &T,
-) -> Result<(), Box<dyn Error>> {
+fn write_json<T: serde::Serialize>(output_path: &PathBuf, value: &T) -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_vec_pretty(value)?;
     fs::write(output_path, json)?;
     println!("JSON exportado: {}", output_path.display());

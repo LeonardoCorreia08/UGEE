@@ -1,25 +1,23 @@
 use std::path::Path;
-use ugee_binary::{BinaryInspector, BinaryInspectionReport};
+use ugee_binary::{BinaryInspectionReport, BinaryInspector};
 
-use ugee_config::{parse_settings_from_file, SettingsCatalog, SettingsStats};
+use ugee_apply::{ApplyOptions, ApplyReport, apply_gamelist_draft};
+use ugee_audit::{AuditOptions, AuditReport, audit_catalog};
+use ugee_config::{SettingsCatalog, SettingsStats, parse_settings_from_file};
 use ugee_domain::{CatalogStats, GameCatalog, PlatformCatalog};
-use ugee_launch::{build_launch_plan, LaunchPlan, LaunchSelection};
 use ugee_emulator::EmulatorProfileCatalog;
 use ugee_input::{InputProfile, InputProfileCatalog};
+use ugee_launch::{LaunchPlan, LaunchSelection, build_launch_plan};
 use ugee_library::parse_gamelist_from_file;
 use ugee_media::{MediaResolver, ResolvedMediaCatalog};
-use ugee_orchestrator::{
-    LaunchCoordinator, ProcessState, SessionId, SessionSnapshot,
-};
+use ugee_orchestrator::{LaunchCoordinator, ProcessState, SessionId, SessionSnapshot};
 use ugee_platforms::parse_platforms_from_file;
-use ugee_runtime::{ExecutionOptions, PreparedLaunch, RuntimeBindings};
-use ugee_state::StateStore;
-use ugee_scan::{scan_platform, ScanOptions, ScanResult};
 use ugee_query::{GameLibraryIndex, GameQuery, GameQueryEngine, GameQueryPage};
-use ugee_reconcile::{build_reconcile_plan, ReconcileOptions, ReconcilePlan};
-use ugee_sync::{build_gamelist_draft, DraftOptions, GamelistDraft};
-use ugee_apply::{apply_gamelist_draft, ApplyOptions, ApplyReport};
-use ugee_audit::{audit_catalog, AuditOptions, AuditReport};
+use ugee_reconcile::{ReconcileOptions, ReconcilePlan, build_reconcile_plan};
+use ugee_runtime::{ExecutionOptions, PreparedLaunch, RuntimeBindings};
+use ugee_scan::{ScanOptions, ScanResult, scan_platform};
+use ugee_state::StateStore;
+use ugee_sync::{DraftOptions, GamelistDraft, build_gamelist_draft};
 
 use crate::{CoreError, CorePaths};
 
@@ -58,7 +56,6 @@ impl UgeeCore {
             state: None,
         })
     }
-
 
     /// Abre a fachada e conecta o arquivo de estado próprio do UGEE.
     ///
@@ -129,11 +126,9 @@ impl UgeeCore {
         base_directory: impl Into<std::path::PathBuf>,
         home_directory: Option<std::path::PathBuf>,
     ) -> Result<ResolvedMediaCatalog, CoreError> {
-        let resolver =
-            MediaResolver::new(base_directory).with_home_dir(home_directory);
+        let resolver = MediaResolver::new(base_directory).with_home_dir(home_directory);
         Ok(resolver.resolve_catalog(games)?)
     }
-
 
     /// Pesquisa e pagina a biblioteca. Os filtros de favoritos e recentes
     /// usam o estado persistente quando `open_with_state` foi utilizado.
@@ -157,14 +152,8 @@ impl UgeeCore {
         }
 
         let state = self.state.as_ref().map(StateStore::state);
-        Ok(GameQueryEngine::query(
-            games,
-            platform_key,
-            query,
-            state,
-        ))
+        Ok(GameQueryEngine::query(games, platform_key, query, state))
     }
-
 
     /// Consulta usando um índice pré-construído. O índice deve pertencer à
     /// mesma versão do catálogo; índices obsoletos são rejeitados.
@@ -198,7 +187,6 @@ impl UgeeCore {
         )?)
     }
 
-
     /// Descobre ROMs em uma pasta selecionada, usando as extensões da
     /// plataforma. O resultado é em memória e não grava gamelist.xml.
     pub fn scan_platform_library(
@@ -216,7 +204,6 @@ impl UgeeCore {
 
         Ok(scan_platform(platform, root, options)?)
     }
-
 
     /// Compara a gamelist atual com o resultado do scanner sem modificar
     /// qualquer arquivo ou catálogo de origem.
@@ -242,7 +229,6 @@ impl UgeeCore {
 
         Ok(build_reconcile_plan(existing, scanned, options)?)
     }
-
 
     /// Cria uma proposta de gamelist a partir de uma reconciliação validada.
     /// A operação é somente em memória e nunca grava o XML de origem.
@@ -281,8 +267,6 @@ impl UgeeCore {
     ) -> Result<ApplyReport, CoreError> {
         Ok(apply_gamelist_draft(target, proposal_xml, draft, options)?)
     }
-
-
 
     /// Audita referências de jogos e mídias sem modificar a biblioteca.
     pub fn audit_library(
@@ -332,7 +316,6 @@ impl UgeeCore {
             selection,
         )?)
     }
-
 
     /// Cria plano usando perfil externo, se houver template próprio.
     /// A associação da plataforma e o núcleo são validados antes do plano.
@@ -401,9 +384,12 @@ impl UgeeCore {
 
         for profile in profiles.profiles() {
             for referenced_platform in &profile.platform_ids {
-                if !self.platforms.platforms.iter().any(|item| {
-                    item.id.eq_ignore_ascii_case(referenced_platform)
-                }) {
+                if !self
+                    .platforms
+                    .platforms
+                    .iter()
+                    .any(|item| item.id.eq_ignore_ascii_case(referenced_platform))
+                {
                     return Err(CoreError::PlatformNotFound {
                         platform_key: referenced_platform.clone(),
                     });
@@ -431,10 +417,7 @@ impl UgeeCore {
         Ok(self.coordinator.start_session(launch, options)?)
     }
 
-    pub fn poll_session(
-        &mut self,
-        id: SessionId,
-    ) -> Result<SessionSnapshot, CoreError> {
+    pub fn poll_session(&mut self, id: SessionId) -> Result<SessionSnapshot, CoreError> {
         Ok(self.coordinator.poll_session(id)?)
     }
 
@@ -442,17 +425,11 @@ impl UgeeCore {
         Ok(self.coordinator.poll_all_sessions()?)
     }
 
-    pub fn wait_for_session(
-        &mut self,
-        id: SessionId,
-    ) -> Result<SessionSnapshot, CoreError> {
+    pub fn wait_for_session(&mut self, id: SessionId) -> Result<SessionSnapshot, CoreError> {
         Ok(self.coordinator.wait_for_session(id)?)
     }
 
-    pub fn terminate_session(
-        &mut self,
-        id: SessionId,
-    ) -> Result<SessionSnapshot, CoreError> {
+    pub fn terminate_session(&mut self, id: SessionId) -> Result<SessionSnapshot, CoreError> {
         Ok(self.coordinator.terminate_session(id)?)
     }
 
@@ -550,7 +527,6 @@ mod tests {
         assert_eq!(games.platform_id, "saturn");
     }
 
-
     #[test]
     fn core_facade_scans_platform_rom_directory_without_writing_gamelist() {
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -567,11 +543,7 @@ mod tests {
 
         let core = open_fixture_core();
         let result = core
-            .scan_platform_library(
-                &saturn_key(&core),
-                &root,
-                &crate::ScanOptions::default(),
-            )
+            .scan_platform_library(&saturn_key(&core), &root, &crate::ScanOptions::default())
             .unwrap();
 
         assert_eq!(result.stats.games_found, 1);
@@ -580,7 +552,6 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&root);
     }
-
 
     #[test]
     fn core_facade_reconciles_existing_gamelist_with_scan_catalog() {
@@ -660,7 +631,6 @@ mod tests {
         assert_eq!(plan.stats.conflicts, 0);
     }
 
-
     #[test]
     fn core_facade_builds_a_gamelist_draft_without_changing_the_source_catalog() {
         let core = open_fixture_core();
@@ -676,26 +646,12 @@ mod tests {
                     .join("gamelist.sample.xml"),
             )
             .unwrap();
-        let scanned = GameCatalog::new(
-            "saturn",
-            existing.games().cloned().collect(),
-        );
-        let plan = build_reconcile_plan(
-            &existing,
-            &scanned,
-            &ReconcileOptions::default(),
-        )
-        .unwrap();
+        let scanned = GameCatalog::new("saturn", existing.games().cloned().collect());
+        let plan = build_reconcile_plan(&existing, &scanned, &ReconcileOptions::default()).unwrap();
 
         let before = existing.clone();
         let draft = core
-            .draft_gamelist(
-                &key,
-                &existing,
-                &scanned,
-                &plan,
-                &DraftOptions::default(),
-            )
+            .draft_gamelist(&key, &existing, &scanned, &plan, &DraftOptions::default())
             .unwrap();
 
         assert_eq!(existing, before);
@@ -703,8 +659,6 @@ mod tests {
         assert_eq!(draft.stats.matched_preserved, 2);
         assert_eq!(draft.stats.folders_preserved, 1);
     }
-
-
 
     #[test]
     fn core_facade_audits_game_and_media_paths_without_mutation() {
@@ -741,12 +695,9 @@ mod tests {
                 kid_game: None,
                 hash: None,
                 media: ugee_domain::GameMedia {
-                    references: [(
-                        "image".to_owned(),
-                        "./images/cover.png".to_owned(),
-                    )]
-                    .into_iter()
-                    .collect(),
+                    references: [("image".to_owned(), "./images/cover.png".to_owned())]
+                        .into_iter()
+                        .collect(),
                 },
                 extra_metadata: Default::default(),
             }],
@@ -771,7 +722,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-
     #[test]
     fn facade_plans_and_prepares_without_starting_a_process() {
         let core = open_fixture_core();
@@ -788,10 +738,7 @@ mod tests {
                 &games,
                 &key,
                 0,
-                &LaunchSelection::new(
-                    "libretro",
-                    Some("mednafen_saturn".to_owned()),
-                ),
+                &LaunchSelection::new("libretro", Some("mednafen_saturn".to_owned())),
             )
             .unwrap();
 
@@ -808,7 +755,6 @@ mod tests {
         assert!(core.list_sessions().is_empty());
     }
 
-
     #[test]
     fn opens_and_persists_application_state_separately_from_gpbox_config() {
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -824,17 +770,23 @@ mod tests {
         let paths = {
             let crates = fixture_root();
             CorePaths::new(
-                crates.join("ugee-platforms").join("tests").join("fixtures").join("es_systems.cfg"),
-                crates.join("ugee-config").join("tests").join("fixtures").join("es_settings.sanitized.cfg"),
+                crates
+                    .join("ugee-platforms")
+                    .join("tests")
+                    .join("fixtures")
+                    .join("es_systems.cfg"),
+                crates
+                    .join("ugee-config")
+                    .join("tests")
+                    .join("fixtures")
+                    .join("es_settings.sanitized.cfg"),
             )
         };
 
         {
             let mut core = UgeeCore::open_with_state(paths.clone(), &state_file).unwrap();
-            let identity = crate::GameIdentity::new(
-                saturn_key(&core),
-                "./Jogo Ficticio UGEE 01.cue",
-            );
+            let identity =
+                crate::GameIdentity::new(saturn_key(&core), "./Jogo Ficticio UGEE 01.cue");
             core.state_mut()
                 .unwrap()
                 .add_favorite(identity.clone())
@@ -843,10 +795,8 @@ mod tests {
         }
 
         let reopened = UgeeCore::open_with_state(paths, &state_file).unwrap();
-        let identity = crate::GameIdentity::new(
-            saturn_key(&reopened),
-            "./Jogo Ficticio UGEE 01.cue",
-        );
+        let identity =
+            crate::GameIdentity::new(saturn_key(&reopened), "./Jogo Ficticio UGEE 01.cue");
         assert!(reopened.state().unwrap().state().is_favorite(&identity));
 
         let _ = std::fs::remove_file(&state_file);
@@ -854,7 +804,6 @@ mod tests {
         backup.push(".bak");
         let _ = std::fs::remove_file(std::path::PathBuf::from(backup));
     }
-
 
     #[test]
     fn core_facade_queries_catalog_with_favorite_state() {
@@ -869,17 +818,13 @@ mod tests {
             .join("tests")
             .join("fixtures")
             .join("es_settings.sanitized.cfg");
-        let state_file = env::temp_dir().join(format!(
-            "ugee-core-query-{}.json",
-            std::process::id()
-        ));
+        let state_file =
+            env::temp_dir().join(format!("ugee-core-query-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&state_file);
 
-        let mut core = UgeeCore::open_with_state(
-            CorePaths::new(systems_file, settings_file),
-            &state_file,
-        )
-        .unwrap();
+        let mut core =
+            UgeeCore::open_with_state(CorePaths::new(systems_file, settings_file), &state_file)
+                .unwrap();
 
         let key = saturn_key(&core);
         let games = core
@@ -893,10 +838,7 @@ mod tests {
             )
             .unwrap();
 
-        let identity = crate::GameIdentity::new(
-            key.clone(),
-            "./Panzer Dragoon Saga (Disc 1).cue",
-        );
+        let identity = crate::GameIdentity::new(key.clone(), "./Panzer Dragoon Saga (Disc 1).cue");
         core.state_mut().unwrap().add_favorite(identity).unwrap();
 
         let query = crate::GameQuery {
@@ -907,7 +849,10 @@ mod tests {
         let result = core.query_games(&games, &key, &query).unwrap();
 
         assert_eq!(result.total_entries, 1);
-        assert_eq!(result.items[0].entry.name.as_deref(), Some("Panzer Dragoon Saga"));
+        assert_eq!(
+            result.items[0].entry.name.as_deref(),
+            Some("Panzer Dragoon Saga")
+        );
         assert!(result.items[0].is_favorite);
 
         let _ = std::fs::remove_file(&state_file);
@@ -915,7 +860,6 @@ mod tests {
         backup.push(".bak");
         let _ = std::fs::remove_file(std::path::PathBuf::from(backup));
     }
-
 
     #[test]
     fn core_facade_uses_a_reusable_library_index() {
@@ -943,7 +887,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(result.total_entries, 1);
-        assert_eq!(result.items[0].entry.name.as_deref(), Some("Panzer Dragoon Saga"));
+        assert_eq!(
+            result.items[0].entry.name.as_deref(),
+            Some("Panzer Dragoon Saga")
+        );
     }
 
     #[test]

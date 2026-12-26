@@ -29,7 +29,11 @@ struct OpcodeInfo {
 }
 
 const fn op(mnemonic: &'static str, mode: Mode, length: u8) -> OpcodeInfo {
-    OpcodeInfo { mnemonic, mode, length }
+    OpcodeInfo {
+        mnemonic,
+        mode,
+        length,
+    }
 }
 
 fn opcode_info(code: u8) -> Option<OpcodeInfo> {
@@ -205,31 +209,29 @@ fn opcode_info(code: u8) -> Option<OpcodeInfo> {
     })
 }
 
-
 fn supports_6507_lifting(mnemonic: &str, mode: A) -> bool {
     let memory = matches!(
         mode,
         A::Direct | A::DirectX | A::DirectY | A::Absolute | A::AbsoluteX | A::AbsoluteY
     );
     match mnemonic {
-        "NOP" | "TAX" | "TAY" | "TXA" | "TYA" | "TSX" | "TXS"
-        | "INX" | "DEX" | "INY" | "DEY" | "CLC" | "SEC" | "CLI" | "SEI"
-        | "CLD" | "SED" | "CLV" | "PHA" | "PLA" | "PHP" | "PLP" => {
+        "NOP" | "TAX" | "TAY" | "TXA" | "TYA" | "TSX" | "TXS" | "INX" | "DEX" | "INY" | "DEY"
+        | "CLC" | "SEC" | "CLI" | "SEI" | "CLD" | "SED" | "CLV" | "PHA" | "PLA" | "PHP" | "PLP" => {
             mode == A::Implied
         }
         "JMP" => matches!(mode, A::Absolute | A::AbsoluteIndirect),
         "JSR" => mode == A::Absolute,
         "RTS" => mode == A::Implied,
         "LDA" | "LDX" | "LDY" | "AND" | "ORA" | "EOR" | "ADC" | "SBC" | "CMP" | "CPX" | "CPY" => {
-            mode == A::Immediate8 || memory || matches!(mode, A::DirectIndirectX | A::DirectIndirectY)
+            mode == A::Immediate8
+                || memory
+                || matches!(mode, A::DirectIndirectX | A::DirectIndirectY)
         }
         "BIT" => mode == A::Direct || mode == A::Absolute,
         "ASL" | "LSR" | "ROL" | "ROR" => mode == A::Accumulator || memory,
         "INC" | "DEC" => matches!(mode, A::Direct | A::DirectX | A::Absolute | A::AbsoluteX),
         "STA" | "STX" | "STY" => memory || matches!(mode, A::DirectIndirectX | A::DirectIndirectY),
-        "BCC" | "BCS" | "BEQ" | "BMI" | "BNE" | "BPL" | "BVC" | "BVS" => {
-            mode == A::Relative8
-        }
+        "BCC" | "BCS" | "BEQ" | "BMI" | "BNE" | "BPL" | "BVC" | "BVS" => mode == A::Relative8,
         _ => false,
     }
 }
@@ -256,10 +258,12 @@ pub fn decode_6507_instruction(
     bytes: &[u8],
     address: u16,
 ) -> Result<DecodedInstruction, RecompilerError> {
-    let opcode = *bytes.first().ok_or_else(|| RecompilerError::InvalidInstruction {
-        address: address as u64,
-        reason: "nenhum byte disponível para decodificar o MOS 6507".into(),
-    })?;
+    let opcode = *bytes
+        .first()
+        .ok_or_else(|| RecompilerError::InvalidInstruction {
+            address: address as u64,
+            reason: "nenhum byte disponível para decodificar o MOS 6507".into(),
+        })?;
     let Some(info) = opcode_info(opcode) else {
         return Ok(DecodedInstruction {
             address: address as u64,
@@ -275,7 +279,9 @@ pub fn decode_6507_instruction(
             is_terminator: false,
             delay_slot: false,
             supported_for_lifting: false,
-            notes: vec![format!("Opcode não documentado no conjunto oficial NMOS 6502: 0x{opcode:02X}.")],
+            notes: vec![format!(
+                "Opcode não documentado no conjunto oficial NMOS 6502: 0x{opcode:02X}."
+            )],
         });
     };
     if bytes.len() < info.length as usize {
@@ -301,7 +307,11 @@ pub fn decode_6507_instruction(
     let operand = match info.mode {
         Mode::Relative => {
             let displacement = raw[1] as i8 as i16;
-            Some((address.wrapping_add(info.length as u16).wrapping_add(displacement as u16)) as i64)
+            Some(
+                (address
+                    .wrapping_add(info.length as u16)
+                    .wrapping_add(displacement as u16)) as i64,
+            )
         }
         Mode::Indirect => raw16.map(i64::from),
         _ => raw16.map(i64::from),
@@ -398,7 +408,9 @@ pub fn decode_6507_reachable(
                 break 'discovery;
             }
 
-            let Some(offset) = crate::platforms::atari2600::memory::cartridge_rom_offset(pc, rom.len()) else {
+            let Some(offset) =
+                crate::platforms::atari2600::memory::cartridge_rom_offset(pc, rom.len())
+            else {
                 warnings.push(format!(
                     "Fluxo chegou a 0x{pc:04X}, fora da janela do cartucho; código em RAM/TIA/RIOT exige runtime."
                 ));
@@ -420,7 +432,9 @@ pub fn decode_6507_reachable(
             let mut bytes = Vec::with_capacity(info.length as usize);
             for index in 0..info.length as u16 {
                 let fetch_pc = pc.wrapping_add(index);
-                let Some(fetch_offset) = crate::platforms::atari2600::memory::cartridge_rom_offset(fetch_pc, rom.len()) else {
+                let Some(fetch_offset) =
+                    crate::platforms::atari2600::memory::cartridge_rom_offset(fetch_pc, rom.len())
+                else {
                     break;
                 };
                 bytes.push(rom[fetch_offset]);
@@ -440,7 +454,9 @@ pub fn decode_6507_reachable(
                 break;
             }
             if instruction.is_branch {
-                if instruction.mnemonic == "JMP" && instruction.addressing_mode == crate::model::AddressingMode::AbsoluteIndirect {
+                if instruction.mnemonic == "JMP"
+                    && instruction.addressing_mode == crate::model::AddressingMode::AbsoluteIndirect
+                {
                     warnings.push(format!(
                         "JMP indireto em 0x{pc:04X} depende de ponteiro em memória; alvo não presumido."
                     ));
@@ -483,8 +499,13 @@ mod tests {
         // SEI; CLD; LDX #$FF; TXS; LDA #$00
         let code = [0x78, 0xD8, 0xA2, 0xFF, 0x9A, 0xA9, 0x00];
         let decoded = decode_6507(&code, 0xF000, 5).unwrap();
-        assert_eq!(decoded.iter().map(|i| i.mnemonic.as_str()).collect::<Vec<_>>(),
-            vec!["SEI", "CLD", "LDX", "TXS", "LDA"]);
+        assert_eq!(
+            decoded
+                .iter()
+                .map(|i| i.mnemonic.as_str())
+                .collect::<Vec<_>>(),
+            vec!["SEI", "CLD", "LDX", "TXS", "LDA"]
+        );
         assert_eq!(decoded[2].operand, Some(0xFF));
         assert_eq!(decoded[4].operand, Some(0));
     }
@@ -515,7 +536,12 @@ mod tests {
         let (instructions, warnings) = decode_6507_reachable(&rom, 0xF000, 64, 64).unwrap();
         assert_eq!(instructions.len(), 1);
         assert_eq!(instructions[0].operand, Some(0xF19B));
-        assert!(warnings.iter().any(|warning| warning.contains("JMP indireto") && warning.contains("alvo não presumido")));
+        assert!(
+            warnings
+                .iter()
+                .any(|warning| warning.contains("JMP indireto")
+                    && warning.contains("alvo não presumido"))
+        );
     }
 
     #[test]
@@ -539,7 +565,11 @@ mod tests {
         let (instructions, warnings) = decode_6507_reachable(&rom, 0xF000, 32, 32).unwrap();
         assert_eq!(instructions.len(), 1);
         assert_eq!(instructions[0].mnemonic, "ILL");
-        assert!(warnings.iter().any(|warning| warning.contains("Opcode não oficial")));
+        assert!(
+            warnings
+                .iter()
+                .any(|warning| warning.contains("Opcode não oficial"))
+        );
     }
 
     #[test]

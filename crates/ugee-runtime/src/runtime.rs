@@ -157,10 +157,7 @@ impl LaunchRuntime {
     ///
     /// A chamada só acontece quando a aplicação consumidora invoca `spawn`.
     /// A preparação do comando, por si só, nunca inicia um emulador.
-    pub fn spawn(
-        launch: &PreparedLaunch,
-        options: &ExecutionOptions,
-    ) -> io::Result<Child> {
+    pub fn spawn(launch: &PreparedLaunch, options: &ExecutionOptions) -> io::Result<Child> {
         let mut command = Command::new(&launch.program);
         command.args(&launch.args);
 
@@ -392,10 +389,7 @@ mod tests {
         let prepared = LaunchRuntime::prepare(&plan, &RuntimeBindings::new()).unwrap();
 
         assert_eq!(prepared.args.len(), 1);
-        assert_eq!(
-            prepared.args[0],
-            r"D:\ROMs\Panzer Dragoon Saga.cue"
-        );
+        assert_eq!(prepared.args[0], r"D:\ROMs\Panzer Dragoon Saga.cue");
     }
 
     #[test]

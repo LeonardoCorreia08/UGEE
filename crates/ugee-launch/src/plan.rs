@@ -1,7 +1,6 @@
 use crate::{
-    LaunchPlanError,
+    BindingKind, LaunchPlanError, TemplateBinding,
     template::{extract_placeholders, rom_basename_without_extension, rom_extension},
-    BindingKind, TemplateBinding,
 };
 use serde::{Deserialize, Serialize};
 use ugee_domain::{EmulatorBinding, GameEntry, Platform};
@@ -93,14 +92,13 @@ pub fn build_launch_plan(
 
     validate_core(emulator, selection.core_id.as_deref())?;
 
-    let (command_template, command_template_source) =
-        match emulator.command_template.as_deref() {
-            Some(template) => (template, CommandTemplateSource::EmulatorOverride),
-            None => (
-                platform.launch_command_template.as_str(),
-                CommandTemplateSource::Platform,
-            ),
-        };
+    let (command_template, command_template_source) = match emulator.command_template.as_deref() {
+        Some(template) => (template, CommandTemplateSource::EmulatorOverride),
+        None => (
+            platform.launch_command_template.as_str(),
+            CommandTemplateSource::Platform,
+        ),
+    };
 
     if command_template.trim().is_empty() {
         return Err(LaunchPlanError::EmptyCommandTemplate);
@@ -110,13 +108,7 @@ pub fn build_launch_plan(
     let mut warnings = Vec::new();
 
     for token in extract_placeholders(command_template) {
-        let (value, kind) = resolve_binding(
-            &token,
-            platform,
-            emulator,
-            game,
-            selection,
-        );
+        let (value, kind) = resolve_binding(&token, platform, emulator, game, selection);
 
         if value.is_none() {
             warnings.push(LaunchWarning::RuntimePlaceholderRequired {
@@ -132,9 +124,7 @@ pub fn build_launch_plan(
     }
 
     if let Some(extension) = rom_extension(&game.path) {
-        if !platform.accepted_extensions.is_empty()
-            && !platform.accepts_extension(&extension)
-        {
+        if !platform.accepted_extensions.is_empty() && !platform.accepts_extension(&extension) {
             warnings.push(LaunchWarning::RomExtensionNotDeclared { extension });
         }
     }
@@ -214,10 +204,8 @@ fn resolve_binding(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ugee_domain::{
-        CoreBinding, GameEntry, GameEntryKind, GameMedia, Platform,
-    };
     use std::collections::BTreeMap;
+    use ugee_domain::{CoreBinding, GameEntry, GameEntryKind, GameMedia, Platform};
 
     fn sample_platform() -> Platform {
         Platform {
@@ -293,7 +281,10 @@ mod tests {
 
         assert_eq!(plan.platform_id, "saturn");
         assert_eq!(plan.game_name.as_deref(), Some("Panzer Dragoon Saga"));
-        assert_eq!(plan.command_template_source, CommandTemplateSource::Platform);
+        assert_eq!(
+            plan.command_template_source,
+            CommandTemplateSource::Platform
+        );
         assert_eq!(plan.readiness, LaunchPlanReadiness::RequiresRuntimeBindings);
         assert!(plan.bindings.iter().any(|item| {
             item.placeholder == "%SYSTEM%" && item.value.as_deref() == Some("saturn")
@@ -302,12 +293,13 @@ mod tests {
             item.placeholder == "%ROM%"
                 && item.value.as_deref() == Some(r"D:\ROMs\Panzer Dragoon Saga.cue")
         }));
+        assert!(
+            plan.bindings
+                .iter()
+                .any(|item| { item.placeholder == "%HOME%" && item.value.is_none() })
+        );
         assert!(plan.bindings.iter().any(|item| {
-            item.placeholder == "%HOME%" && item.value.is_none()
-        }));
-        assert!(plan.bindings.iter().any(|item| {
-            item.placeholder == "%BASENAME%"
-                && item.value.as_deref() == Some("Panzer Dragoon Saga")
+            item.placeholder == "%BASENAME%" && item.value.as_deref() == Some("Panzer Dragoon Saga")
         }));
         assert!(!plan.command_template.contains("Panzer Dragoon Saga"));
     }
@@ -317,12 +309,7 @@ mod tests {
         let platform = sample_platform();
         let game = sample_game();
 
-        let plan = build_launch_plan(
-            &platform,
-            &game,
-            &selection("standalone", None),
-        )
-        .unwrap();
+        let plan = build_launch_plan(&platform, &game, &selection("standalone", None)).unwrap();
 
         assert_eq!(
             plan.command_template_source,
@@ -344,7 +331,10 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(matches!(error, LaunchPlanError::FolderCannotBeLaunched { .. }));
+        assert!(matches!(
+            error,
+            LaunchPlanError::FolderCannotBeLaunched { .. }
+        ));
     }
 
     #[test]
@@ -352,12 +342,7 @@ mod tests {
         let platform = sample_platform();
         let game = sample_game();
 
-        let error = build_launch_plan(
-            &platform,
-            &game,
-            &selection("libretro", None),
-        )
-        .unwrap_err();
+        let error = build_launch_plan(&platform, &game, &selection("libretro", None)).unwrap_err();
 
         assert_eq!(
             error,
@@ -372,12 +357,8 @@ mod tests {
         let platform = sample_platform();
         let game = sample_game();
 
-        let error = build_launch_plan(
-            &platform,
-            &game,
-            &selection("libretro", Some("unknown")),
-        )
-        .unwrap_err();
+        let error = build_launch_plan(&platform, &game, &selection("libretro", Some("unknown")))
+            .unwrap_err();
 
         assert_eq!(
             error,
@@ -415,12 +396,7 @@ mod tests {
         let mut game = sample_game();
         game.path = r"D:\ROMs\game.iso".to_owned();
 
-        let plan = build_launch_plan(
-            &platform,
-            &game,
-            &selection("standalone", None),
-        )
-        .unwrap();
+        let plan = build_launch_plan(&platform, &game, &selection("standalone", None)).unwrap();
 
         assert!(plan.warnings.iter().any(|warning| matches!(
             warning,

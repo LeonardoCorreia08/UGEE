@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ugee_domain::GameCatalog;
 
-
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedMediaReference {
@@ -128,10 +127,7 @@ mod tests {
 
     #[test]
     fn resolves_media_references_for_a_game_catalog() {
-        let base = env::temp_dir().join(format!(
-            "ugee-media-catalog-{}",
-            std::process::id()
-        ));
+        let base = env::temp_dir().join(format!("ugee-media-catalog-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(base.join("images")).unwrap();
         fs::write(base.join("images/cover.png"), b"test").unwrap();

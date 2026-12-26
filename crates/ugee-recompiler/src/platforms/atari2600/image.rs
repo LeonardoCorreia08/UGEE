@@ -1,13 +1,10 @@
 use crate::{
     error::RecompilerError,
     model::{ConsoleTarget, ExecutableSection, ProgramImage},
-    platforms::atari2600::cartridge::{inspect_cartridge, Atari2600Cartridge, CartridgeMapper},
+    platforms::atari2600::cartridge::{Atari2600Cartridge, CartridgeMapper, inspect_cartridge},
 };
 
-pub fn atari2600_program_image(
-    bytes: &[u8],
-    cartridge: &Atari2600Cartridge,
-) -> ProgramImage {
+pub fn atari2600_program_image(bytes: &[u8], cartridge: &Atari2600Cartridge) -> ProgramImage {
     // A janela de cartucho do barramento é sempre $1000-$1FFF ($F000-$FFFF
     // no espaço lógico do PC). Cartuchos de 2 KiB aparecem espelhados duas vezes.
     let rom_base = ((cartridge.reset_vector as u64) & 0xE000) | 0x1000;

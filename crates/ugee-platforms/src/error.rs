@@ -4,7 +4,9 @@ use std::{error::Error, fmt, io};
 pub enum PlatformImportError {
     Io(io::Error),
     Xml(roxmltree::Error),
-    UnexpectedRoot { actual: String },
+    UnexpectedRoot {
+        actual: String,
+    },
     MissingRequiredField {
         system_index: usize,
         field: &'static str,
@@ -21,9 +23,15 @@ impl fmt::Display for PlatformImportError {
             Self::Io(error) => write!(f, "falha ao ler arquivo: {error}"),
             Self::Xml(error) => write!(f, "XML inválido: {error}"),
             Self::UnexpectedRoot { actual } => {
-                write!(f, "raiz XML inesperada: esperado <systemList>, recebido <{actual}>")
+                write!(
+                    f,
+                    "raiz XML inesperada: esperado <systemList>, recebido <{actual}>"
+                )
             }
-            Self::MissingRequiredField { system_index, field } => write!(
+            Self::MissingRequiredField {
+                system_index,
+                field,
+            } => write!(
                 f,
                 "campo obrigatório <{field}> ausente no registro de sistema #{system_index}"
             ),

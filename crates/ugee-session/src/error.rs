@@ -2,9 +2,13 @@ use std::{error::Error, fmt, io};
 
 #[derive(Debug)]
 pub enum SessionError {
-    UnknownSession { id: u64 },
+    UnknownSession {
+        id: u64,
+    },
     SessionIdExhausted,
-    SessionStillRunning { id: u64 },
+    SessionStillRunning {
+        id: u64,
+    },
     Process {
         operation: &'static str,
         source: io::Error,

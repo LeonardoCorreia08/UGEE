@@ -52,7 +52,11 @@ pub fn inspect_cartridge(bytes: &[u8]) -> Result<Atari2600Cartridge, RecompilerE
 
     let mut hasher = Sha256::new();
     hasher.update(bytes);
-    let sha256 = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    let sha256 = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
 
     Ok(Atari2600Cartridge {
         mapper,

@@ -2,12 +2,16 @@ use std::{error::Error, fmt};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LaunchPlanError {
-    FolderCannotBeLaunched { path: String },
+    FolderCannotBeLaunched {
+        path: String,
+    },
     EmulatorNotFound {
         platform_id: String,
         emulator_id: String,
     },
-    CoreRequired { emulator_id: String },
+    CoreRequired {
+        emulator_id: String,
+    },
     CoreNotSupported {
         emulator_id: String,
         core_id: String,
@@ -32,10 +36,9 @@ impl fmt::Display for LaunchPlanError {
                 f,
                 "o emulador '{emulator_id}' não está associado à plataforma '{platform_id}'"
             ),
-            Self::CoreRequired { emulator_id } => write!(
-                f,
-                "o emulador '{emulator_id}' exige a seleção de um núcleo"
-            ),
+            Self::CoreRequired { emulator_id } => {
+                write!(f, "o emulador '{emulator_id}' exige a seleção de um núcleo")
+            }
             Self::CoreNotSupported {
                 emulator_id,
                 core_id,

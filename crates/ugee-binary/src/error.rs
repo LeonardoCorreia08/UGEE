@@ -10,7 +10,11 @@ impl fmt::Display for BinaryInspectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { path, source } => {
-                write!(f, "não foi possível inspecionar '{}': {source}", path.display())
+                write!(
+                    f,
+                    "não foi possível inspecionar '{}': {source}",
+                    path.display()
+                )
             }
             Self::NotRegularFile { path } => {
                 write!(f, "'{}' não é um arquivo regular", path.display())

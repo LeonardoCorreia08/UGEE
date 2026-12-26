@@ -1,5 +1,5 @@
 use ugee_domain::{GameCatalog, PlatformCatalog};
-use ugee_launch::{build_launch_plan, LaunchPlan, LaunchSelection};
+use ugee_launch::{LaunchPlan, LaunchSelection, build_launch_plan};
 use ugee_runtime::{ExecutionOptions, LaunchRuntime, PreparedLaunch, RuntimeBindings};
 use ugee_session::{SessionId, SessionManager, SessionSnapshot};
 
@@ -45,11 +45,11 @@ impl LaunchCoordinator {
         entry_index: usize,
         selection: &LaunchSelection,
     ) -> Result<LaunchPlan, CoordinatorError> {
-        let platform = platforms
-            .find_by_stable_key(platform_key)
-            .ok_or_else(|| CoordinatorError::PlatformNotFound {
+        let platform = platforms.find_by_stable_key(platform_key).ok_or_else(|| {
+            CoordinatorError::PlatformNotFound {
                 platform_key: platform_key.to_owned(),
-            })?;
+            }
+        })?;
 
         if games.platform_id != platform.id {
             return Err(CoordinatorError::GameCatalogPlatformMismatch {
@@ -58,12 +58,14 @@ impl LaunchCoordinator {
             });
         }
 
-        let game = games.entries.get(entry_index).ok_or(
-            CoordinatorError::GameEntryIndexOutOfRange {
-                index: entry_index,
-                entries: games.entries.len(),
-            },
-        )?;
+        let game =
+            games
+                .entries
+                .get(entry_index)
+                .ok_or(CoordinatorError::GameEntryIndexOutOfRange {
+                    index: entry_index,
+                    entries: games.entries.len(),
+                })?;
 
         Ok(build_launch_plan(platform, game, selection)?)
     }
@@ -87,10 +89,7 @@ impl LaunchCoordinator {
     }
 
     /// Consulta uma sessão sem bloquear.
-    pub fn poll_session(
-        &mut self,
-        id: SessionId,
-    ) -> Result<SessionSnapshot, CoordinatorError> {
+    pub fn poll_session(&mut self, id: SessionId) -> Result<SessionSnapshot, CoordinatorError> {
         Ok(self.sessions.poll(id)?)
     }
 
@@ -100,10 +99,7 @@ impl LaunchCoordinator {
     }
 
     /// Aguarda o encerramento de uma sessão. Esta chamada pode bloquear.
-    pub fn wait_for_session(
-        &mut self,
-        id: SessionId,
-    ) -> Result<SessionSnapshot, CoordinatorError> {
+    pub fn wait_for_session(&mut self, id: SessionId) -> Result<SessionSnapshot, CoordinatorError> {
         Ok(self.sessions.wait(id)?)
     }
 
@@ -236,10 +232,7 @@ mod tests {
             .plan_launch(&platforms, &games, "saturn::missing", 0, &selection())
             .unwrap_err();
 
-        assert!(matches!(
-            error,
-            CoordinatorError::PlatformNotFound { .. }
-        ));
+        assert!(matches!(error, CoordinatorError::PlatformNotFound { .. }));
     }
 
     #[test]
@@ -289,10 +282,7 @@ mod tests {
             .plan_launch(&platforms, &games, &key, 0, &selection())
             .unwrap_err();
 
-        assert!(matches!(
-            error,
-            CoordinatorError::LaunchPlan(_)
-        ));
+        assert!(matches!(error, CoordinatorError::LaunchPlan(_)));
     }
 
     #[test]
@@ -306,27 +296,18 @@ mod tests {
 
         let mut bindings = RuntimeBindings::new();
         bindings.insert("HOME", r"D:\UGEE-TEST\GPBOX");
-        bindings.insert(
-            "CONTROLLERSCONFIG",
-            r"D:\UGEE-TEST\controllers.cfg",
-        );
+        bindings.insert("CONTROLLERSCONFIG", r"D:\UGEE-TEST\controllers.cfg");
 
         let prepared = coordinator.prepare_launch(&plan, &bindings).unwrap();
 
-        assert_eq!(
-            prepared.program,
-            r"D:\UGEE-TEST\GPBOX\emulatorLauncher.exe"
-        );
+        assert_eq!(prepared.program, r"D:\UGEE-TEST\GPBOX\emulatorLauncher.exe");
         assert_eq!(prepared.args[0], r"D:\UGEE-TEST\controllers.cfg");
         let rom_index = prepared
             .args
             .iter()
             .position(|argument| argument == "-rom")
             .unwrap();
-        assert_eq!(
-            prepared.args[rom_index + 1],
-            "./Jogo Ficticio UGEE 01.cue"
-        );
+        assert_eq!(prepared.args[rom_index + 1], "./Jogo Ficticio UGEE 01.cue");
         assert!(coordinator.is_empty());
     }
 

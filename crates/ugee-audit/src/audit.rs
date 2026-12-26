@@ -1,14 +1,9 @@
-use std::{
-    collections::HashMap,
-    path::Path,
-};
+use std::{collections::HashMap, path::Path};
 
 use ugee_domain::{GameCatalog, GameEntry as DomainGameEntry};
 use ugee_media::{MediaAvailability, MediaResolver};
 
-use crate::{
-    AuditFinding, AuditFindingKind, AuditOptions, AuditReport, AuditSeverity, AuditStats,
-};
+use crate::{AuditFinding, AuditFindingKind, AuditOptions, AuditReport, AuditSeverity, AuditStats};
 
 /// Verifica caminhos de jogos e referências de mídia sem abrir ou modificar
 /// ROMs, imagens, vídeos ou arquivos de configuração.
@@ -27,13 +22,7 @@ pub fn audit_catalog(
         if entry.is_game() {
             if options.check_game_paths {
                 stats.games_checked += 1;
-                audit_game_path(
-                    entry,
-                    entry_index,
-                    &resolver,
-                    &mut stats,
-                    &mut findings,
-                );
+                audit_game_path(entry, entry_index, &resolver, &mut stats, &mut findings);
             }
 
             if options.check_game_paths {
@@ -321,10 +310,8 @@ mod tests {
 
     fn temp_dir(label: &str) -> PathBuf {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "ugee-audit-{label}-{}-{id}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("ugee-audit-{label}-{}-{id}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -366,13 +353,16 @@ mod tests {
 
         let catalog = GameCatalog::new(
             "saturn",
-            vec![game(
-                "./game.cue",
-                &[
-                    ("image", "./images/cover.png"),
-                    ("video", "./videos/missing.mp4"),
-                ],
-            ), game("./missing.cue", &[])],
+            vec![
+                game(
+                    "./game.cue",
+                    &[
+                        ("image", "./images/cover.png"),
+                        ("video", "./videos/missing.mp4"),
+                    ],
+                ),
+                game("./missing.cue", &[]),
+            ],
         );
         let report = audit_catalog(&catalog, &base, &AuditOptions::default());
 
@@ -401,10 +391,12 @@ mod tests {
         let report = audit_catalog(&catalog, &base, &AuditOptions::default());
 
         assert_eq!(report.stats.duplicate_game_paths, 1);
-        assert!(report
-            .findings
-            .iter()
-            .any(|finding| finding.kind == AuditFindingKind::DuplicateGamePath));
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|finding| finding.kind == AuditFindingKind::DuplicateGamePath)
+        );
         assert_eq!(catalog.entries[0].path, "./game.cue");
         assert_eq!(catalog.entries[1].path, r".\GAME.cue");
 
@@ -425,8 +417,18 @@ mod tests {
 
         assert_eq!(report.stats.games_checked, 1);
         assert_eq!(report.stats.media_directories, 1);
-        assert!(report.findings.iter().any(|f| f.kind == AuditFindingKind::GamePathIsDirectory));
-        assert!(report.findings.iter().any(|f| f.kind == AuditFindingKind::MediaIsDirectory));
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|f| f.kind == AuditFindingKind::GamePathIsDirectory)
+        );
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|f| f.kind == AuditFindingKind::MediaIsDirectory)
+        );
 
         fs::remove_dir_all(base).unwrap();
     }

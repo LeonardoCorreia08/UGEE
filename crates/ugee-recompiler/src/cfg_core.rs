@@ -114,7 +114,10 @@ pub(crate) fn build_control_flow_with_rules<R: ControlFlowRules>(
                     }
                 }
             } else if !control.is_return
-                && !matches!(control.mnemonic.as_str(), "SYSCALL" | "BREAK" | "BRK" | "COP" | "STP" | "WAI")
+                && !matches!(
+                    control.mnemonic.as_str(),
+                    "SYSCALL" | "BREAK" | "BRK" | "COP" | "STP" | "WAI"
+                )
             {
                 let fallthrough = rules.next_address(control);
                 if let Some(fallthrough_block) = block_for_address.get(&fallthrough) {
@@ -154,5 +157,3 @@ pub(crate) fn build_control_flow_with_rules<R: ControlFlowRules>(
     }
     blocks
 }
-
-

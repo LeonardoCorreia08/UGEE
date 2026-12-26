@@ -4,7 +4,9 @@ use std::{error::Error, fmt, io};
 pub enum GamelistImportError {
     Io(io::Error),
     Xml(roxmltree::Error),
-    UnexpectedRoot { actual: String },
+    UnexpectedRoot {
+        actual: String,
+    },
     MissingPath {
         entry_index: usize,
         entry_kind: String,
@@ -22,7 +24,10 @@ impl fmt::Display for GamelistImportError {
             Self::Io(error) => write!(f, "falha ao ler gamelist.xml: {error}"),
             Self::Xml(error) => write!(f, "gamelist.xml inválido: {error}"),
             Self::UnexpectedRoot { actual } => {
-                write!(f, "raiz XML inesperada: esperado <gameList>, recebido <{actual}>")
+                write!(
+                    f,
+                    "raiz XML inesperada: esperado <gameList>, recebido <{actual}>"
+                )
             }
             Self::MissingPath {
                 entry_index,

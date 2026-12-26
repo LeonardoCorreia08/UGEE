@@ -20,10 +20,9 @@ impl fmt::Display for RuntimeError {
                 f,
                 "o placeholder {placeholder} não possui valor; informe-o explicitamente"
             ),
-            Self::ConflictingBinding { placeholder } => write!(
-                f,
-                "o plano contém valores conflitantes para {placeholder}"
-            ),
+            Self::ConflictingBinding { placeholder } => {
+                write!(f, "o plano contém valores conflitantes para {placeholder}")
+            }
             Self::RuntimeBindingOverride { placeholder } => write!(
                 f,
                 "o valor de {placeholder} já foi definido pelo plano e não pode ser sobrescrito"

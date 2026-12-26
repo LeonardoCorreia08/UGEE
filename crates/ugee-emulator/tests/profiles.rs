@@ -15,7 +15,9 @@ fn platform() -> Platform {
             EmulatorBinding {
                 id: "libretro".into(),
                 command_template: None,
-                cores: vec![CoreBinding { id: "mednafen_saturn".into() }],
+                cores: vec![CoreBinding {
+                    id: "mednafen_saturn".into(),
+                }],
             },
             EmulatorBinding {
                 id: "standalone".into(),
@@ -59,13 +61,21 @@ fn resolves_profile_and_rejects_unsupported_core() {
     let error = profiles
         .resolve_for_platform(&platform(), "libretro", Some("unknown"))
         .unwrap_err();
-    assert!(matches!(error, EmulatorProfileError::CoreNotBoundToEmulator { .. }));
+    assert!(matches!(
+        error,
+        EmulatorProfileError::CoreNotBoundToEmulator { .. }
+    ));
 }
 
 #[test]
 fn rejects_emulator_not_associated_with_platform() {
-    let error = catalog().resolve_for_platform(&platform(), "unknown", None).unwrap_err();
-    assert!(matches!(error, EmulatorProfileError::EmulatorNotBoundToPlatform { .. }));
+    let error = catalog()
+        .resolve_for_platform(&platform(), "unknown", None)
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        EmulatorProfileError::EmulatorNotBoundToPlatform { .. }
+    ));
 }
 
 #[test]
@@ -75,7 +85,10 @@ fn rejects_profile_platform_restriction() {
     let error = profiles
         .resolve_for_platform(&platform(), "libretro", Some("mednafen_saturn"))
         .unwrap_err();
-    assert!(matches!(error, EmulatorProfileError::PlatformNotSupported { .. }));
+    assert!(matches!(
+        error,
+        EmulatorProfileError::PlatformNotSupported { .. }
+    ));
 }
 
 #[test]
@@ -91,11 +104,16 @@ fn rejects_duplicate_profile_ids_case_insensitively() {
 
 #[test]
 fn requires_a_core_only_when_the_platform_binding_declares_cores() {
-    let error = catalog().resolve_for_platform(&platform(), "libretro", None).unwrap_err();
+    let error = catalog()
+        .resolve_for_platform(&platform(), "libretro", None)
+        .unwrap_err();
     assert!(matches!(error, EmulatorProfileError::CoreRequired { .. }));
-    assert!(catalog().resolve_for_platform(&platform(), "standalone", None).is_ok());
+    assert!(
+        catalog()
+            .resolve_for_platform(&platform(), "standalone", None)
+            .is_ok()
+    );
 }
-
 
 #[test]
 fn loads_the_sample_profile_catalog() {

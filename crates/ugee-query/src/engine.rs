@@ -1,12 +1,12 @@
 use std::cmp::Ordering;
 
 use ugee_domain::{GameCatalog, GameEntry, GameEntryKind};
-use ugee_state::{AppState, GameIdentity};
 use ugee_index::GameLibraryIndex;
+use ugee_state::{AppState, GameIdentity};
 
 use crate::{
-    GameQuery, GameQueryItem, GameQueryPage, SortDirection, SortField,
-    DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, QueryError,
+    DEFAULT_PAGE_SIZE, GameQuery, GameQueryItem, GameQueryPage, MAX_PAGE_SIZE, QueryError,
+    SortDirection, SortField,
 };
 
 /// Motor puro de pesquisa, filtro, ordenação e paginação.
@@ -95,7 +95,9 @@ impl GameQueryEngine {
 
         let total_entries = items.len();
         let page = query.page.max(1);
-        let page_size = query.page_size.clamp(1, MAX_PAGE_SIZE.max(DEFAULT_PAGE_SIZE));
+        let page_size = query
+            .page_size
+            .clamp(1, MAX_PAGE_SIZE.max(DEFAULT_PAGE_SIZE));
         let total_pages = if total_entries == 0 {
             0
         } else {
@@ -228,9 +230,7 @@ fn matches_optional_text(filter: Option<&str>, value: Option<&str>) -> bool {
     filter
         .map(str::trim)
         .filter(|filter| !filter.is_empty())
-        .is_none_or(|filter| {
-            value.is_some_and(|value| value.eq_ignore_ascii_case(filter))
-        })
+        .is_none_or(|filter| value.is_some_and(|value| value.eq_ignore_ascii_case(filter)))
 }
 
 fn compare_items(
@@ -245,11 +245,7 @@ fn compare_items(
             right.entry.name.as_deref(),
             query.sort_direction,
         ),
-        SortField::Path => compare_text(
-            &left.entry.path,
-            &right.entry.path,
-            query.sort_direction,
-        ),
+        SortField::Path => compare_text(&left.entry.path, &right.entry.path, query.sort_direction),
         SortField::Genre => compare_optional_text(
             left.entry.genre.as_deref(),
             right.entry.genre.as_deref(),
@@ -342,7 +338,11 @@ fn apply_direction(ordering: Ordering, direction: SortDirection) -> Ordering {
 }
 
 fn parse_f64(value: Option<&str>) -> Option<f64> {
-    value?.trim().parse::<f64>().ok().filter(|value| value.is_finite())
+    value?
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
 }
 
 fn parse_u64(value: Option<&str>) -> Option<u64> {
@@ -354,15 +354,10 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
     use ugee_domain::{GameCatalog, GameEntry, GameEntryKind, GameMedia};
+    use ugee_index::GameLibraryIndex;
     use ugee_state::{AppState, GameIdentity};
-use ugee_index::GameLibraryIndex;
 
-    fn game(
-        path: &str,
-        name: &str,
-        genre: Option<&str>,
-        rating: Option<&str>,
-    ) -> GameEntry {
+    fn game(path: &str, name: &str, genre: Option<&str>, rating: Option<&str>) -> GameEntry {
         GameEntry {
             kind: GameEntryKind::Game,
             path: path.to_owned(),
@@ -395,47 +390,29 @@ use ugee_index::GameLibraryIndex;
         panzer.developer = Some("Team Andromeda".to_owned());
         panzer.publisher = Some("Sega".to_owned());
         panzer.description = Some("Jornada em um mundo fantástico".to_owned());
-        panzer.media.references.insert(
-            "image".to_owned(),
-            "./images/panzer.png".to_owned(),
-        );
-        panzer.media.references.insert(
-            "video".to_owned(),
-            "./videos/panzer.mp4".to_owned(),
-        );
+        panzer
+            .media
+            .references
+            .insert("image".to_owned(), "./images/panzer.png".to_owned());
+        panzer
+            .media
+            .references
+            .insert("video".to_owned(), "./videos/panzer.mp4".to_owned());
         panzer.play_count = Some("12".to_owned());
 
-        let mut sonic = game(
-            "./Sonic R.cue",
-            "Sonic R",
-            Some("Racing"),
-            Some("0.72"),
-        );
+        let mut sonic = game("./Sonic R.cue", "Sonic R", Some("Racing"), Some("0.72"));
         sonic.publisher = Some("Sega".to_owned());
 
-        let mut hidden = game(
-            "./Hidden.cue",
-            "Hidden Game",
-            Some("RPG"),
-            Some("0.50"),
-        );
+        let mut hidden = game("./Hidden.cue", "Hidden Game", Some("RPG"), Some("0.50"));
         hidden.hidden = Some(true);
 
-        let mut kid = game(
-            "./Kids.cue",
-            "Kids Game",
-            Some("Adventure"),
-            Some("0.60"),
-        );
+        let mut kid = game("./Kids.cue", "Kids Game", Some("Adventure"), Some("0.60"));
         kid.kid_game = Some(true);
 
         let mut folder = game("./Homebrew", "Homebrew", None, None);
         folder.kind = GameEntryKind::Folder;
 
-        GameCatalog::new(
-            "saturn",
-            vec![panzer, sonic, hidden, kid, folder],
-        )
+        GameCatalog::new("saturn", vec![panzer, sonic, hidden, kid, folder])
     }
 
     #[test]
@@ -446,12 +423,7 @@ use ugee_index::GameLibraryIndex;
             ..GameQuery::default()
         };
 
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &query,
-            None,
-        );
+        let result = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
 
         assert_eq!(result.total_entries, 1);
         assert_eq!(
@@ -470,30 +442,29 @@ use ugee_index::GameLibraryIndex;
             ..GameQuery::default()
         };
 
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &query,
-            None,
-        );
+        let result = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
 
         assert_eq!(result.total_entries, 1);
-        assert_eq!(result.items[0].entry.name.as_deref(), Some("Panzer Dragoon Saga"));
+        assert_eq!(
+            result.items[0].entry.name.as_deref(),
+            Some("Panzer Dragoon Saga")
+        );
     }
 
     #[test]
     fn excludes_hidden_games_and_folders_by_default() {
         let catalog = sample_catalog();
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &GameQuery::default(),
-            None,
-        );
+        let result =
+            GameQueryEngine::query(&catalog, "saturn::fixture", &GameQuery::default(), None);
 
         assert_eq!(result.total_entries, 3);
         assert!(result.items.iter().all(|item| item.entry.is_game()));
-        assert!(result.items.iter().all(|item| item.entry.hidden != Some(true)));
+        assert!(
+            result
+                .items
+                .iter()
+                .all(|item| item.entry.hidden != Some(true))
+        );
     }
 
     #[test]
@@ -504,12 +475,7 @@ use ugee_index::GameLibraryIndex;
             ..GameQuery::default()
         };
 
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &query,
-            None,
-        );
+        let result = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
 
         assert_eq!(result.total_entries, 4);
         assert!(result.items.iter().any(|item| item.entry.is_folder()));
@@ -519,10 +485,7 @@ use ugee_index::GameLibraryIndex;
     fn filters_favorites_and_recent_games_from_persistent_state() {
         let catalog = sample_catalog();
         let mut state = AppState::default();
-        let identity = GameIdentity::new(
-            "saturn::fixture",
-            "./Panzer Dragoon Saga.cue",
-        );
+        let identity = GameIdentity::new("saturn::fixture", "./Panzer Dragoon Saga.cue");
         state.favorites.push(identity.clone());
         state.recent_games.push(ugee_state::RecentGame {
             game: identity,
@@ -535,12 +498,8 @@ use ugee_index::GameLibraryIndex;
             favorites_only: true,
             ..GameQuery::default()
         };
-        let favorite_result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &favorites,
-            Some(&state),
-        );
+        let favorite_result =
+            GameQueryEngine::query(&catalog, "saturn::fixture", &favorites, Some(&state));
 
         assert_eq!(favorite_result.total_entries, 1);
         assert!(favorite_result.items[0].is_favorite);
@@ -549,12 +508,8 @@ use ugee_index::GameLibraryIndex;
             recent_only: true,
             ..GameQuery::default()
         };
-        let recent_result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &recent,
-            Some(&state),
-        );
+        let recent_result =
+            GameQueryEngine::query(&catalog, "saturn::fixture", &recent, Some(&state));
 
         assert_eq!(recent_result.total_entries, 1);
         assert!(recent_result.items[0].is_recent);
@@ -570,26 +525,19 @@ use ugee_index::GameLibraryIndex;
             ..GameQuery::default()
         };
 
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &query,
-            None,
-        );
+        let result = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
 
         assert_eq!(result.total_entries, 1);
-        assert_eq!(result.items[0].entry.name.as_deref(), Some("Panzer Dragoon Saga"));
+        assert_eq!(
+            result.items[0].entry.name.as_deref(),
+            Some("Panzer Dragoon Saga")
+        );
 
         let without_video = GameQuery {
             has_video: Some(false),
             ..GameQuery::default()
         };
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &without_video,
-            None,
-        );
+        let result = GameQueryEngine::query(&catalog, "saturn::fixture", &without_video, None);
         assert_eq!(result.total_entries, 2);
     }
 
@@ -604,12 +552,7 @@ use ugee_index::GameLibraryIndex;
             ..GameQuery::default()
         };
 
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &query,
-            None,
-        );
+        let result = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
 
         assert_eq!(result.total_entries, 3);
         assert_eq!(result.total_pages, 2);
@@ -626,12 +569,7 @@ use ugee_index::GameLibraryIndex;
             ..GameQuery::default()
         };
 
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &query,
-            None,
-        );
+        let result = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
 
         assert_eq!(result.page_size, MAX_PAGE_SIZE);
         assert!(result.items.is_empty());
@@ -644,12 +582,8 @@ use ugee_index::GameLibraryIndex;
         let duplicate_2 = game("./same.cue", "Second", None, None);
         let catalog = GameCatalog::new("saturn", vec![duplicate, duplicate_2]);
 
-        let result = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &GameQuery::default(),
-            None,
-        );
+        let result =
+            GameQueryEngine::query(&catalog, "saturn::fixture", &GameQuery::default(), None);
 
         assert_eq!(result.total_entries, 2);
         assert_eq!(result.items[0].original_index, 0);
@@ -669,17 +603,11 @@ use ugee_index::GameLibraryIndex;
                 sort_direction: direction,
                 ..GameQuery::default()
             };
-            let result = GameQueryEngine::query(
-                &catalog,
-                "saturn::fixture",
-                &query,
-                None,
-            );
+            let result = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
             assert_eq!(result.items[0].entry.name.as_deref(), Some("A"));
             assert_eq!(result.items[1].entry.name.as_deref(), Some("B"));
         }
     }
-
 
     #[test]
     fn indexed_query_matches_linear_query_results() {
@@ -691,25 +619,23 @@ use ugee_index::GameLibraryIndex;
             ..GameQuery::default()
         };
 
-        let linear = GameQueryEngine::query(
-            &catalog,
-            "saturn::fixture",
-            &query,
-            None,
-        );
-        let indexed = GameQueryEngine::query_indexed(
-            &catalog,
-            &index,
-            "saturn::fixture",
-            &query,
-            None,
-        )
-        .unwrap();
+        let linear = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
+        let indexed =
+            GameQueryEngine::query_indexed(&catalog, &index, "saturn::fixture", &query, None)
+                .unwrap();
 
         assert_eq!(linear.total_entries, indexed.total_entries);
         assert_eq!(
-            linear.items.iter().map(|item| item.original_index).collect::<Vec<_>>(),
-            indexed.items.iter().map(|item| item.original_index).collect::<Vec<_>>()
+            linear
+                .items
+                .iter()
+                .map(|item| item.original_index)
+                .collect::<Vec<_>>(),
+            indexed
+                .items
+                .iter()
+                .map(|item| item.original_index)
+                .collect::<Vec<_>>()
         );
     }
 
@@ -723,27 +649,16 @@ use ugee_index::GameLibraryIndex;
         };
 
         let linear = GameQueryEngine::query(&catalog, "saturn::fixture", &query, None);
-        let indexed = GameQueryEngine::query_indexed(
-            &catalog,
-            &index,
-            "saturn::fixture",
-            &query,
-            None,
-        )
-        .unwrap();
+        let indexed =
+            GameQueryEngine::query_indexed(&catalog, &index, "saturn::fixture", &query, None)
+                .unwrap();
 
         assert_eq!(linear.total_entries, indexed.total_entries);
     }
 
-
     #[test]
     fn indexed_candidates_are_verified_by_exact_text_filter() {
-        let mut split_fields = game(
-            "./bcd.cue",
-            "abc title",
-            None,
-            None,
-        );
+        let mut split_fields = game("./bcd.cue", "abc title", None, None);
         split_fields.description = Some("cde detail".to_owned());
         split_fields.developer = Some("def studio".to_owned());
 
@@ -753,23 +668,15 @@ use ugee_index::GameLibraryIndex;
         // O índice encontra os trigrams em campos diferentes; a etapa de
         // filtro exato deve descartar o candidato porque "abcdef" não existe
         // integralmente em nenhum campo.
-        assert_eq!(
-            index.candidate_indices("abcdef"),
-            Some(vec![0])
-        );
+        assert_eq!(index.candidate_indices("abcdef"), Some(vec![0]));
 
         let query = GameQuery {
             text: Some("abcdef".to_owned()),
             ..GameQuery::default()
         };
-        let result = GameQueryEngine::query_indexed(
-            &catalog,
-            &index,
-            "saturn::fixture",
-            &query,
-            None,
-        )
-        .unwrap();
+        let result =
+            GameQueryEngine::query_indexed(&catalog, &index, "saturn::fixture", &query, None)
+                .unwrap();
 
         assert_eq!(result.total_entries, 0);
         assert!(result.items.is_empty());

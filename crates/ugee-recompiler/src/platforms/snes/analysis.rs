@@ -1,55 +1,108 @@
 use crate::{
+    cfg::summarize_control_flow,
     error::RecompilerError,
     model::{AnalysisReport, ConsoleTarget, SnesMapping},
     pipeline::AnalysisOptions,
     platforms::snes::{
         cfg::build_control_flow,
-        decoder::{decode_65816, Decode65816Config},
+        decoder::{Decode65816Config, decode_65816},
         image::{inspect_snes_rom, snes_program_image},
         isa::descriptor as snes_isa_descriptor,
         lift::lift_65816_with_mode,
         memory::{snes_cpu_to_rom_offset, snes_memory_map},
     },
-    symbols::discover_symbols_for_image,
     sections::analyze_sections,
-    cfg::summarize_control_flow,
+    symbols::discover_symbols_for_image,
 };
 use std::collections::{HashMap, VecDeque};
 
-pub(crate) fn analyze_snes(source:&str,bytes:&[u8],options:&AnalysisOptions)->Result<AnalysisReport,RecompilerError> {
-    let mut header=inspect_snes_rom(bytes)?;
-    let detected_header_mapping=header.mapping;
-    let header_base=header.header_offset.saturating_sub(match detected_header_mapping{SnesMapping::LoRom=>0x7FC0,SnesMapping::HiRom=>0xFFC0,SnesMapping::ExHiRom=>0x40FFC0,SnesMapping::Unknown=>0});
-    if let Some(mapping)=options.snes_mapping_override { header.mapping=mapping; }
-    let mut image=snes_program_image(bytes,&header);
-    let rom_length=bytes.len().saturating_sub(header_base);
-    if let Some(section)=image.sections.first_mut() {
-        section.file_offset=header_base as u64;
-        section.file_size=rom_length as u64;
-        section.memory_size=rom_length as u64;
+pub(crate) fn analyze_snes(
+    source: &str,
+    bytes: &[u8],
+    options: &AnalysisOptions,
+) -> Result<AnalysisReport, RecompilerError> {
+    let mut header = inspect_snes_rom(bytes)?;
+    let detected_header_mapping = header.mapping;
+    let header_base = header
+        .header_offset
+        .saturating_sub(match detected_header_mapping {
+            SnesMapping::LoRom => 0x7FC0,
+            SnesMapping::HiRom => 0xFFC0,
+            SnesMapping::ExHiRom => 0x40FFC0,
+            SnesMapping::Unknown => 0,
+        });
+    if let Some(mapping) = options.snes_mapping_override {
+        header.mapping = mapping;
     }
-    let map=snes_memory_map(header.mapping,rom_length as u64);
-    let base_offset=header_base;
-    let rom_offset=snes_cpu_to_rom_offset(header.mapping,header.entry_point,rom_length as u64)
-        .ok_or_else(||RecompilerError::InvalidFormat("vetor de reset SNES não pode ser mapeado para o offset da ROM".into()))? as usize;
-    let file_offset=base_offset.saturating_add(rom_offset);
-    if file_offset>=bytes.len(){return Err(RecompilerError::InvalidFormat("offset de entrada SNES além do arquivo".into()));}
-    let cfg=Decode65816Config{accumulator_8bit:options.snes_accumulator_8bit,index_8bit:options.snes_index_8bit,emulation_mode:options.snes_emulation_mode};
-    let (instructions, mut discovery_warnings)=decode_snes_reachable(
-        bytes, base_offset, header.mapping, header.entry_point, cfg,
-        options.max_code_bytes, options.max_instructions,
+    let mut image = snes_program_image(bytes, &header);
+    let rom_length = bytes.len().saturating_sub(header_base);
+    if let Some(section) = image.sections.first_mut() {
+        section.file_offset = header_base as u64;
+        section.file_size = rom_length as u64;
+        section.memory_size = rom_length as u64;
+    }
+    let map = snes_memory_map(header.mapping, rom_length as u64);
+    let base_offset = header_base;
+    let rom_offset = snes_cpu_to_rom_offset(header.mapping, header.entry_point, rom_length as u64)
+        .ok_or_else(|| {
+        RecompilerError::InvalidFormat(
+            "vetor de reset SNES não pode ser mapeado para o offset da ROM".into(),
+        )
+    })? as usize;
+    let file_offset = base_offset.saturating_add(rom_offset);
+    if file_offset >= bytes.len() {
+        return Err(RecompilerError::InvalidFormat(
+            "offset de entrada SNES além do arquivo".into(),
+        ));
+    }
+    let cfg = Decode65816Config {
+        accumulator_8bit: options.snes_accumulator_8bit,
+        index_8bit: options.snes_index_8bit,
+        emulation_mode: options.snes_emulation_mode,
+    };
+    let (instructions, mut discovery_warnings) = decode_snes_reachable(
+        bytes,
+        base_offset,
+        header.mapping,
+        header.entry_point,
+        cfg,
+        options.max_code_bytes,
+        options.max_instructions,
     )?;
-    let blocks=build_control_flow(&instructions);
-    let symbols=discover_symbols_for_image(&instructions,bytes,&image);
-    let section_analysis=analyze_sections(&image,bytes.len() as u64);
-    let control_flow=summarize_control_flow(&instructions,&blocks);
-    let ir=lift_65816_with_mode(&instructions,blocks.iter().map(|b|b.id).collect(),options.snes_accumulator_8bit,options.snes_index_8bit,options.snes_emulation_mode);
-    let mut warnings=image.warnings.clone();
+    let blocks = build_control_flow(&instructions);
+    let symbols = discover_symbols_for_image(&instructions, bytes, &image);
+    let section_analysis = analyze_sections(&image, bytes.len() as u64);
+    let control_flow = summarize_control_flow(&instructions, &blocks);
+    let ir = lift_65816_with_mode(
+        &instructions,
+        blocks.iter().map(|b| b.id).collect(),
+        options.snes_accumulator_8bit,
+        options.snes_index_8bit,
+        options.snes_emulation_mode,
+    );
+    let mut warnings = image.warnings.clone();
     warnings.append(&mut discovery_warnings);
     warnings.push(format!("Descoberta recursiva iniciada no vetor de reset 0x{:06X}; {} instruções alcançáveis foram decodificadas.",header.entry_point,instructions.len()));
-    if instructions.is_empty(){warnings.push("Nenhuma instrução foi decodificada.".into());}
-    Ok(AnalysisReport{target:ConsoleTarget::Snes,container:None,source:source.into(),binary_identification:None,detected_mapping:Some(header.mapping),program_image:image,
-        section_analysis,control_flow,memory_map:map,isa:snes_isa_descriptor(),instructions,basic_blocks:blocks,symbols,ir_functions:vec![ir],warnings})
+    if instructions.is_empty() {
+        warnings.push("Nenhuma instrução foi decodificada.".into());
+    }
+    Ok(AnalysisReport {
+        target: ConsoleTarget::Snes,
+        container: None,
+        source: source.into(),
+        binary_identification: None,
+        detected_mapping: Some(header.mapping),
+        program_image: image,
+        section_analysis,
+        control_flow,
+        memory_map: map,
+        isa: snes_isa_descriptor(),
+        instructions,
+        basic_blocks: blocks,
+        symbols,
+        ir_functions: vec![ir],
+        warnings,
+    })
 }
 
 fn snes_next_pc(pc: u32, length: u8) -> u32 {
@@ -71,12 +124,18 @@ fn decode_snes_reachable(
     use std::collections::BTreeMap;
 
     if max_code_bytes == 0 || max_instructions == 0 {
-        return Err(RecompilerError::InvalidConfiguration("limites de descoberta SNES precisam ser maiores que zero".into()));
+        return Err(RecompilerError::InvalidConfiguration(
+            "limites de descoberta SNES precisam ser maiores que zero".into(),
+        ));
     }
-    let rom_len = bytes.len().checked_sub(copier_header)
-        .ok_or_else(|| RecompilerError::InvalidFormat("offset de cabeçalho copier além do arquivo".into()))? as u64;
-    let mut queue = VecDeque::from([(entry & 0xFF_FFFF, initial.accumulator_8bit || initial.emulation_mode,
-        initial.index_8bit || initial.emulation_mode)]);
+    let rom_len = bytes.len().checked_sub(copier_header).ok_or_else(|| {
+        RecompilerError::InvalidFormat("offset de cabeçalho copier além do arquivo".into())
+    })? as u64;
+    let mut queue = VecDeque::from([(
+        entry & 0xFF_FFFF,
+        initial.accumulator_8bit || initial.emulation_mode,
+        initial.index_8bit || initial.emulation_mode,
+    )]);
     let mut decoded: BTreeMap<u32, DecodedInstruction> = BTreeMap::new();
     let mut modes: HashMap<u32, (bool, bool)> = HashMap::new();
     let mut warnings = Vec::new();
@@ -127,9 +186,15 @@ fn decode_snes_reachable(
                 let Some(rom_offset) = snes_cpu_to_rom_offset(mapping, byte_pc, rom_len) else {
                     break;
                 };
-                let file_offset = copier_header.checked_add(rom_offset as usize)
-                    .ok_or_else(|| RecompilerError::InvalidFormat("overflow no offset físico SNES".into()))?;
-                let Some(byte) = bytes.get(file_offset) else { break; };
+                let file_offset =
+                    copier_header
+                        .checked_add(rom_offset as usize)
+                        .ok_or_else(|| {
+                            RecompilerError::InvalidFormat("overflow no offset físico SNES".into())
+                        })?;
+                let Some(byte) = bytes.get(file_offset) else {
+                    break;
+                };
                 instruction_bytes.push(*byte);
             }
             let config = Decode65816Config {
@@ -138,10 +203,13 @@ fn decode_snes_reachable(
                 emulation_mode: initial.emulation_mode,
             };
             let one = decode_65816(&instruction_bytes, pc as u64, config, 1)?;
-            let instruction = one.into_iter().next().ok_or_else(|| RecompilerError::InvalidInstruction {
-                address: pc as u64,
-                reason: "decodificador não produziu uma instrução".into(),
-            })?;
+            let instruction =
+                one.into_iter()
+                    .next()
+                    .ok_or_else(|| RecompilerError::InvalidInstruction {
+                        address: pc as u64,
+                        reason: "decodificador não produziu uma instrução".into(),
+                    })?;
             if let Some(previous_mode) = modes.insert(pc, mode) {
                 if previous_mode != mode {
                     return Err(RecompilerError::Unsupported(format!(
@@ -149,16 +217,29 @@ fn decode_snes_reachable(
                     )));
                 }
             }
-            consumed = consumed.checked_add(instruction.length as usize)
-                .ok_or_else(|| RecompilerError::InvalidConfiguration("overflow no orçamento de código SNES".into()))?;
+            consumed = consumed
+                .checked_add(instruction.length as usize)
+                .ok_or_else(|| {
+                    RecompilerError::InvalidConfiguration(
+                        "overflow no orçamento de código SNES".into(),
+                    )
+                })?;
             let next = snes_next_pc(pc, instruction.length);
             let mnemonic = instruction.mnemonic.as_str();
 
             if matches!(mnemonic, "REP" | "SEP") && instruction.bytes.len() >= 2 {
                 let mask = instruction.bytes[1];
-                let effective_mask = if initial.emulation_mode && mnemonic == "REP" { mask & !0x30 } else { mask };
-                if effective_mask & 0x20 != 0 { mode.0 = mnemonic == "SEP"; }
-                if effective_mask & 0x10 != 0 { mode.1 = mnemonic == "SEP"; }
+                let effective_mask = if initial.emulation_mode && mnemonic == "REP" {
+                    mask & !0x30
+                } else {
+                    mask
+                };
+                if effective_mask & 0x20 != 0 {
+                    mode.0 = mnemonic == "SEP";
+                }
+                if effective_mask & 0x10 != 0 {
+                    mode.1 = mnemonic == "SEP";
+                }
             }
             decoded.insert(pc, instruction.clone());
 

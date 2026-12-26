@@ -55,10 +55,7 @@ fn serialize_entry(output: &mut String, entry: &GameEntry) {
     }
 
     for (extra_tag, values) in &entry.extra_metadata {
-        if !is_safe_xml_name(extra_tag)
-            || is_reserved_tag(extra_tag)
-            || is_media_tag(extra_tag)
-        {
+        if !is_safe_xml_name(extra_tag) || is_reserved_tag(extra_tag) || is_media_tag(extra_tag) {
             continue;
         }
         for value in values {
@@ -129,7 +126,6 @@ fn is_safe_xml_name(name: &str) -> bool {
         })
 }
 
-
 fn is_media_tag(tag: &str) -> bool {
     matches!(
         tag,
@@ -198,10 +194,7 @@ mod tests {
             kid_game: None,
             hash: None,
             media: GameMedia {
-                references: BTreeMap::from([(
-                    "image".to_owned(),
-                    "./images/a&b.png".to_owned(),
-                )]),
+                references: BTreeMap::from([("image".to_owned(), "./images/a&b.png".to_owned())]),
             },
             extra_metadata: BTreeMap::from([(
                 "region".to_owned(),
@@ -222,7 +215,10 @@ mod tests {
 
         let imported = parse_gamelist_from_str(&xml, "saturn").unwrap();
         assert_eq!(imported.entries[0].name, catalog.entries[0].name);
-        assert_eq!(imported.entries[0].description, catalog.entries[0].description);
+        assert_eq!(
+            imported.entries[0].description,
+            catalog.entries[0].description
+        );
         assert_eq!(imported.entries[0].favorite, Some(true));
         assert_eq!(imported.entries[0].hidden, Some(false));
         assert_eq!(imported.entries[0].media.image(), Some("./images/a&b.png"));
@@ -246,14 +242,12 @@ mod tests {
     #[test]
     fn ignores_invalid_or_reserved_extra_xml_names() {
         let mut entry = game("./game.cue");
-        entry.extra_metadata.insert(
-            "bad>tag".to_owned(),
-            vec!["injection".to_owned()],
-        );
-        entry.extra_metadata.insert(
-            "path".to_owned(),
-            vec!["override.cue".to_owned()],
-        );
+        entry
+            .extra_metadata
+            .insert("bad>tag".to_owned(), vec!["injection".to_owned()]);
+        entry
+            .extra_metadata
+            .insert("path".to_owned(), vec!["override.cue".to_owned()]);
         let xml = serialize_gamelist_xml(&GameCatalog::new("saturn", vec![entry]));
 
         assert!(!xml.contains("bad>tag"));

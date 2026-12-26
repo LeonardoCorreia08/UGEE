@@ -44,13 +44,19 @@ impl fmt::Display for ApplyError {
                 write!(f, "o destino precisa ser um arquivo regular")
             }
             Self::TargetIsSymlink => {
-                write!(f, "o destino é um link simbólico; aplicação bloqueada por segurança")
+                write!(
+                    f,
+                    "o destino é um link simbólico; aplicação bloqueada por segurança"
+                )
             }
             Self::InvalidProposal(message) => {
                 write!(f, "a proposta não corresponde ao resumo JSON: {message}")
             }
             Self::BackupPathIsTarget => {
-                write!(f, "o caminho do backup não pode ser o próprio arquivo original")
+                write!(
+                    f,
+                    "o caminho do backup não pode ser o próprio arquivo original"
+                )
             }
             Self::ReplacementFailed {
                 replacement_error,

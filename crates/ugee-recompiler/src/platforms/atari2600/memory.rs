@@ -28,7 +28,8 @@ pub fn atari2600_memory_map() -> MemoryMap {
             writable: true,
             executable: false,
             address_space: AddressSpace::Physical,
-            description: "Registradores de vídeo/áudio TIA; espelhados na área não-cartucho.".into(),
+            description: "Registradores de vídeo/áudio TIA; espelhados na área não-cartucho."
+                .into(),
         },
         MemoryRegion {
             name: "RIOT_RAM".into(),
@@ -38,7 +39,9 @@ pub fn atari2600_memory_map() -> MemoryMap {
             writable: true,
             executable: false,
             address_space: AddressSpace::Physical,
-            description: "128 bytes de RAM do 6532 RIOT; o espelhamento depende das linhas de seleção.".into(),
+            description:
+                "128 bytes de RAM do 6532 RIOT; o espelhamento depende das linhas de seleção."
+                    .into(),
         },
         MemoryRegion {
             name: "RIOT_IO_TIMER".into(),
@@ -58,7 +61,9 @@ pub fn atari2600_memory_map() -> MemoryMap {
             writable: false,
             executable: true,
             address_space: AddressSpace::Physical,
-            description: "Janela de cartucho do 6507; cartuchos fixos de 2 KiB espelham a metade superior.".into(),
+            description:
+                "Janela de cartucho do 6507; cartuchos fixos de 2 KiB espelham a metade superior."
+                    .into(),
         },
     ];
 

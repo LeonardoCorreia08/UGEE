@@ -2,19 +2,15 @@ use crate::{
     cfg::summarize_control_flow,
     error::RecompilerError,
     model::{AnalysisReport, ConsoleTarget},
+    optimize::{optimize_ir, validate_ir},
     pipeline::AnalysisOptions,
     platforms::atari2600::{
-        cartridge::inspect_cartridge,
-        cfg::build_control_flow,
-        decoder::decode_6507_reachable,
-        image::atari2600_program_image,
-        isa::descriptor,
-        lift::lift_6507,
+        cartridge::inspect_cartridge, cfg::build_control_flow, decoder::decode_6507_reachable,
+        image::atari2600_program_image, isa::descriptor, lift::lift_6507,
         memory::atari2600_memory_map,
     },
     sections::analyze_sections,
     symbols::discover_symbols_for_image,
-    optimize::{optimize_ir, validate_ir},
 };
 
 pub(crate) fn analyze_atari2600(
@@ -38,12 +34,16 @@ pub(crate) fn analyze_atari2600(
     let mut ir_functions = Vec::with_capacity(blocks.len());
     let mut lifting_warnings = Vec::new();
     for block in &blocks {
-        let addresses: std::collections::HashSet<u64> = block.instruction_addresses.iter().copied().collect();
-        let selected: Vec<_> = instructions.iter()
+        let addresses: std::collections::HashSet<u64> =
+            block.instruction_addresses.iter().copied().collect();
+        let selected: Vec<_> = instructions
+            .iter()
             .filter(|instruction| addresses.contains(&instruction.address))
             .cloned()
             .collect();
-        if selected.is_empty() { continue; }
+        if selected.is_empty() {
+            continue;
+        }
         let mut function = lift_6507(&selected, vec![block.id]);
         lifting_warnings.extend(function.warnings.iter().cloned());
         optimize_ir(&mut function)?;
@@ -64,7 +64,7 @@ pub(crate) fn analyze_atari2600(
         instructions.len()
     ));
     warnings.push(
-        "O MOS 6507 não possui entradas externas NMI/IRQ; o vetor RESET inicia a CPU e o vetor IRQ/BRK continua relevante para a instrução BRK. O lifting 6507 para IR está parcialmente habilitado; instruções sem semântica explícita permanecem no caminho de referência. A recompilação nativa continua desativada até a integração do barramento TIA/RIOT e a semântica completa do processador.".into()
+        "O MOS 6507 não possui entradas externas NMI/IRQ; o vetor RESET inicia a CPU e o vetor IRQ/BRK continua relevante para a instrução BRK. As instruções com lifting e lowering disponíveis podem ser recompiladas para x86-64; as demais permanecem explicitamente no caminho de referência.".into()
     );
     warnings.sort();
     warnings.dedup();
