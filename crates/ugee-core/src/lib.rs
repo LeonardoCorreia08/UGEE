@@ -72,3 +72,8 @@ pub use ugee_recompiler::{
     extract_psx_boot_executable_from_cue, generate_x86_64, inspect_container,
     inspect_container_bytes, optimize_ir, recompile_file, validate_ir, validate_package_directory,
 };
+
+/// API gráfica do UGEE (a GPU só é inicializada sob demanda).
+pub mod graphics {
+    pub use ugee_renderer::*;
+}
