@@ -39,6 +39,8 @@ settings.normalized.json
 !/roms/atari2600/
 /roms/atari2600/*
 !/roms/atari2600/.gitkeep
+/.venv-ai/
+
 
 # Arquivos compactados pesados
 *.zip

@@ -1,0 +1,13 @@
+{
+  "gameId": "meu-jogo",
+  "platformId": "saturn",
+  "activePackages": [
+    {
+      "packageId": "pacote-hd",
+      "packageVersion": "1.0.1"
+    }
+  ],
+  "history": [
+    []
+  ]
+}

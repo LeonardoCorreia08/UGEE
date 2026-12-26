@@ -1128,6 +1128,7 @@ dependencies = [
  "ugee-library",
  "ugee-media",
  "ugee-orchestrator",
+ "ugee-packages",
  "ugee-platforms",
  "ugee-query",
  "ugee-recompiler",
@@ -1240,6 +1241,16 @@ dependencies = [
  "ugee-launch",
  "ugee-runtime",
  "ugee-session",
+]
+
+[[package]]
+name = "ugee-packages"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

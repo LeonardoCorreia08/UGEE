@@ -82,3 +82,8 @@ pub mod graphics {
 pub mod ai {
     pub use ugee_ai::*;
 }
+
+/// Catálogo, instalação e resolução de pacotes gráficos HD.
+pub mod hd_packages {
+    pub use ugee_packages::*;
+}

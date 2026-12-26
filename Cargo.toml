@@ -28,6 +28,7 @@ members = [
     "crates/ugee-ffi",
     "crates/ugee-renderer",
     "crates/ugee-ai",
+    "crates/ugee-packages",
 ]
 
 [workspace.package]

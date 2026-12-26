@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<theme>
+	<formatVersion>7</formatVersion>
+
+
+<view name="splash">
+
+<splash name="splash">
+<backgroundColor>040404</backgroundColor>
+</splash>
+
+
+<image name="gamesplash1" extra="true" ifSubset="texture:yes">
+<path>./_inc/gamesplash.jpg</path>
+<size>1 1</size>
+<color>ffffff</color>
+<zIndex>1</zIndex>
+</image>
+
+<text name="label">
+<color>ffffff</color>
+<alignment>center</alignment>
+<fontPath>./_inc/Shaka_Pow.ttf</fontPath>
+<pos>0 0.9</pos>
+<fontSize>0.042</fontSize>
+<zIndex>9</zIndex>
+</text>
+
+</view>
+
+</theme>
