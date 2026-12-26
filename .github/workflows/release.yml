@@ -1,0 +1,66 @@
+name: UGEE Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install WiX and NSIS bundle toolchains
+        shell: pwsh
+        run: choco install wixtoolset nsis -y --no-progress
+      - name: Install PyTorch CPU-compatible environment
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "./python[training,test]"
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+      - name: Build and validate release with desktop installers
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          .\scripts\Build-UGEE-Release.ps1 -Version $version -OutputDirectory .\artifacts\release -BuildDesktop
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ugee-windows-release
+          path: |
+            artifacts/release/*.zip
+            artifacts/release/*.zip.sha256
+            artifacts/release/UGEE-*-staging/desktop-bundles/**/*.msi
+            artifacts/release/UGEE-*-staging/desktop-bundles/**/*.msi.sha256
+            artifacts/release/UGEE-*-staging/desktop-bundles/**/*-setup.exe
+            artifacts/release/UGEE-*-staging/desktop-bundles/**/*-setup.exe.sha256
+          if-no-files-found: error
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/release/*.zip
+            artifacts/release/*.zip.sha256
+            artifacts/release/UGEE-*-staging/desktop-bundles/**/*.msi
+            artifacts/release/UGEE-*-staging/desktop-bundles/**/*.msi.sha256
+            artifacts/release/UGEE-*-staging/desktop-bundles/**/*-setup.exe
+            artifacts/release/UGEE-*-staging/desktop-bundles/**/*-setup.exe.sha256
+          generate_release_notes: true

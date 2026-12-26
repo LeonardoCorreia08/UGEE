@@ -1,7 +1,4 @@
-use crate::{
-    CompositorConfig, FrameImage, GpuCompositor, GpuTexture, PostProcessSettings, RendererError,
-    ScaleMode, TextureFilter, wgpu,
-};
+use crate::{CompositorConfig, GpuCompositor, FrameImage, GpuTexture, PostProcessSettings, RendererError, ScaleMode, TextureFilter, wgpu};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SurfaceSettings {
@@ -11,13 +8,7 @@ pub struct SurfaceSettings {
 }
 
 impl Default for SurfaceSettings {
-    fn default() -> Self {
-        Self {
-            width: 1280,
-            height: 720,
-            vsync: true,
-        }
-    }
+    fn default() -> Self { Self { width: 1280, height: 720, vsync: true } }
 }
 
 /// Gerencia a configuração e aquisição de frames da superfície da janela.
@@ -36,53 +27,22 @@ impl<'window> SurfacePresenter<'window> {
     ) -> Result<Self, RendererError> {
         let caps = surface.get_capabilities(adapter);
         // Prioriza os formatos sRGB comuns para uma apresentação correta de cor.
-        let format = caps
-            .formats
-            .iter()
-            .copied()
-            .find(|format| {
-                matches!(
-                    format,
-                    wgpu::TextureFormat::Bgra8UnormSrgb | wgpu::TextureFormat::Rgba8UnormSrgb
-                )
-            })
+        let format = caps.formats.iter().copied().find(|format| matches!(
+            format,
+            wgpu::TextureFormat::Bgra8UnormSrgb | wgpu::TextureFormat::Rgba8UnormSrgb
+        ))
             .or_else(|| caps.formats.first().copied())
-            .ok_or_else(|| RendererError::SurfaceUnsupported {
-                reason: "backend não anunciou formatos de cor".into(),
-            })?;
+            .ok_or_else(|| RendererError::SurfaceUnsupported { reason: "backend não anunciou formatos de cor".into() })?;
         let present_mode = if settings.vsync {
-            caps.present_modes
-                .iter()
-                .copied()
-                .find(|mode| *mode == wgpu::PresentMode::Fifo)
+            caps.present_modes.iter().copied().find(|mode| *mode == wgpu::PresentMode::Fifo)
         } else {
-            caps.present_modes
-                .iter()
-                .copied()
+            caps.present_modes.iter().copied()
                 .find(|mode| *mode == wgpu::PresentMode::Mailbox)
-                .or_else(|| {
-                    caps.present_modes
-                        .iter()
-                        .copied()
-                        .find(|mode| *mode == wgpu::PresentMode::Immediate)
-                })
-                .or_else(|| {
-                    caps.present_modes
-                        .iter()
-                        .copied()
-                        .find(|mode| *mode == wgpu::PresentMode::Fifo)
-                })
-        }
-        .ok_or_else(|| RendererError::SurfaceUnsupported {
-            reason: "backend não anunciou um modo de apresentação compatível".into(),
-        })?;
-        let alpha_mode =
-            caps.alpha_modes
-                .first()
-                .copied()
-                .ok_or_else(|| RendererError::SurfaceUnsupported {
-                    reason: "backend não anunciou modos alpha".into(),
-                })?;
+                .or_else(|| caps.present_modes.iter().copied().find(|mode| *mode == wgpu::PresentMode::Immediate))
+                .or_else(|| caps.present_modes.iter().copied().find(|mode| *mode == wgpu::PresentMode::Fifo))
+        }.ok_or_else(|| RendererError::SurfaceUnsupported { reason: "backend não anunciou um modo de apresentação compatível".into() })?;
+        let alpha_mode = caps.alpha_modes.first().copied()
+            .ok_or_else(|| RendererError::SurfaceUnsupported { reason: "backend não anunciou modos alpha".into() })?;
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
@@ -99,34 +59,20 @@ impl<'window> SurfacePresenter<'window> {
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
-        if width == 0 || height == 0 {
-            return;
-        }
+        if width == 0 || height == 0 { return; }
         self.config.width = width;
         self.config.height = height;
         self.surface.configure(device, &self.config);
     }
 
-    pub fn width(&self) -> u32 {
-        self.config.width
-    }
-    pub fn height(&self) -> u32 {
-        self.config.height
-    }
-    pub fn format(&self) -> wgpu::TextureFormat {
-        self.config.format
-    }
-    pub fn surface(&self) -> &wgpu::Surface<'window> {
-        &self.surface
-    }
+    pub fn width(&self) -> u32 { self.config.width }
+    pub fn height(&self) -> u32 { self.config.height }
+    pub fn format(&self) -> wgpu::TextureFormat { self.config.format }
+    pub fn surface(&self) -> &wgpu::Surface<'window> { &self.surface }
 
     /// Configuração correta para criar um compositor compatível com esta janela.
     pub fn compositor_config(&self) -> CompositorConfig {
-        CompositorConfig {
-            target_format: self.config.format,
-            sample_count: 1,
-            depth_stencil_format: None,
-        }
+        CompositorConfig { target_format: self.config.format, sample_count: 1, depth_stencil_format: None }
     }
 
     /// Compõe uma textura já residente na GPU e apresenta o resultado.
@@ -155,30 +101,13 @@ impl<'window> SurfacePresenter<'window> {
                     self.surface.configure(device, &self.config);
                     retried_after_reconfigure = true;
                 }
-                status => {
-                    return Err(RendererError::SurfaceAcquireFailed {
-                        reason: format!("status da superfície: {status:?}"),
-                    });
-                }
+                status => return Err(RendererError::SurfaceAcquireFailed { reason: format!("status da superfície: {status:?}") }),
             }
         };
-        let view = output
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        compositor.render_to_view(
-            device,
-            queue,
-            &view,
-            self.config.width,
-            self.config.height,
-            texture,
-            effects,
-            scale_mode,
-        )?;
+        let view = output.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        compositor.render_to_view(device, queue, &view, self.config.width, self.config.height, texture, effects, scale_mode)?;
         queue.present(output);
-        if suboptimal {
-            self.surface.configure(device, &self.config);
-        }
+        if suboptimal { self.surface.configure(device, &self.config); }
         Ok(())
     }
 

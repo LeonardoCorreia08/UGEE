@@ -1,9 +1,8 @@
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
-    env,
-    fs,
+    env, fs,
     path::{Path, PathBuf},
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
@@ -11,8 +10,8 @@ use std::{
 use tauri::{Manager, State};
 use ugee_core::{
     AppState, CorePaths, ExecutionOptions, GameCatalog, GameIdentity, GameQuery,
-    InputProfileCatalog, LaunchSelection, PreparedLaunch, RuntimeBindings,
-    SessionId, SessionSnapshot, StateStore, UgeeCore,
+    InputProfileCatalog, LaunchSelection, PreparedLaunch, RuntimeBindings, SessionId,
+    SessionSnapshot, StateStore, UgeeCore,
 };
 
 #[derive(Debug, Serialize)]
@@ -208,8 +207,7 @@ fn has_configuration_files(root: &Path) -> bool {
     let nested_config = root.join("config");
     (nested_config.join("es_systems.cfg").is_file()
         && nested_config.join("es_settings.cfg").is_file())
-        || (root.join("es_systems.cfg").is_file()
-            && root.join("es_settings.cfg").is_file())
+        || (root.join("es_systems.cfg").is_file() && root.join("es_settings.cfg").is_file())
 }
 
 fn find_root_from_ancestor(start: &Path) -> Option<PathBuf> {
@@ -223,12 +221,12 @@ fn find_root_from_ancestor(start: &Path) -> Option<PathBuf> {
 }
 
 fn app_settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let directory = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| format!("Não foi possível localizar a pasta de configuração do UGEE: {error}"))?;
-    fs::create_dir_all(&directory)
-        .map_err(|error| format!("Não foi possível criar a pasta de configuração do UGEE: {error}"))?;
+    let directory = app.path().app_config_dir().map_err(|error| {
+        format!("Não foi possível localizar a pasta de configuração do UGEE: {error}")
+    })?;
+    fs::create_dir_all(&directory).map_err(|error| {
+        format!("Não foi possível criar a pasta de configuração do UGEE: {error}")
+    })?;
     Ok(directory.join("installation.json"))
 }
 
@@ -325,7 +323,10 @@ fn detect_installation_root(app: &tauri::AppHandle) -> Result<(Option<PathBuf>, 
     if let Some(value) = env::var_os("UGEE_ROOT_DIR") {
         let path = PathBuf::from(value);
         if path.is_dir() {
-            return Ok((Some(normalize_root_directory(&path)), "INICIALIZADOR UGEE".to_owned()));
+            return Ok((
+                Some(normalize_root_directory(&path)),
+                "INICIALIZADOR UGEE".to_owned(),
+            ));
         }
     }
 
@@ -359,9 +360,7 @@ fn installation_info(root: Option<PathBuf>, source: String) -> InstallationInfo 
     };
 
     let nested_config = root.join("config");
-    let config_directory = if nested_config.is_dir()
-        || !root.join("es_systems.cfg").is_file()
-    {
+    let config_directory = if nested_config.is_dir() || !root.join("es_systems.cfg").is_file() {
         nested_config
     } else {
         root.clone()
@@ -375,8 +374,12 @@ fn installation_info(root: Option<PathBuf>, source: String) -> InstallationInfo 
     InstallationInfo {
         root_directory: Some(root.to_string_lossy().into_owned()),
         config_directory: Some(config_directory.to_string_lossy().into_owned()),
-        systems_path: systems.is_file().then(|| systems.to_string_lossy().into_owned()),
-        settings_path: settings.is_file().then(|| settings.to_string_lossy().into_owned()),
+        systems_path: systems
+            .is_file()
+            .then(|| systems.to_string_lossy().into_owned()),
+        settings_path: settings
+            .is_file()
+            .then(|| settings.to_string_lossy().into_owned()),
         roms_directory_exists: roms.is_dir(),
         roms_directory: Some(roms.to_string_lossy().into_owned()),
         source,
@@ -450,10 +453,7 @@ fn platform_directory_score(platform: &ugee_core::Platform, directory_name: &str
     0
 }
 
-fn find_platform_gamelist(
-    platform: &ugee_core::Platform,
-    roms_directory: &Path,
-) -> Option<String> {
+fn find_platform_gamelist(platform: &ugee_core::Platform, roms_directory: &Path) -> Option<String> {
     let entries = fs::read_dir(roms_directory).ok()?;
     let mut candidates: Vec<(i32, PathBuf)> = Vec::new();
 
@@ -474,9 +474,7 @@ fn find_platform_gamelist(
         }
     }
 
-    candidates.sort_by(|left, right| {
-        right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1))
-    });
+    candidates.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
 
     candidates
         .into_iter()
@@ -514,15 +512,21 @@ fn save_installation_root(
     let file = app_settings_file(&app)?;
     let json = serde_json::to_string_pretty(&settings)
         .map_err(|error| format!("Não foi possível preparar a configuração: {error}"))?;
-    fs::write(&file, json)
-        .map_err(|error| format!("Não foi possível salvar a configuração em {}: {error}", file.display()))?;
+    fs::write(&file, json).map_err(|error| {
+        format!(
+            "Não foi possível salvar a configuração em {}: {error}",
+            file.display()
+        )
+    })?;
 
-    Ok(installation_info(Some(root), "PREFERÊNCIA SALVA".to_owned()))
+    Ok(installation_info(
+        Some(root),
+        "PREFERÊNCIA SALVA".to_owned(),
+    ))
 }
 
 fn open_core(systems_path: String, settings_path: String) -> Result<UgeeCore, String> {
-    UgeeCore::open(CorePaths::new(systems_path, settings_path))
-        .map_err(|error| error.to_string())
+    UgeeCore::open(CorePaths::new(systems_path, settings_path)).map_err(|error| error.to_string())
 }
 
 fn home_directory() -> Option<PathBuf> {
@@ -621,11 +625,19 @@ fn load_platform_catalog(
                 .and_then(|roms| find_platform_gamelist(platform, roms)),
             accepted_extensions: platform.accepted_extensions.clone(),
             emulator_count: platform.emulators.len(),
-            core_count: platform.emulators.iter().map(|emulator| emulator.cores.len()).sum(),
-            emulators: platform.emulators.iter().map(|emulator| EmulatorOption {
-                id: emulator.id.clone(),
-                cores: emulator.cores.iter().map(|core| core.id.clone()).collect(),
-            }).collect(),
+            core_count: platform
+                .emulators
+                .iter()
+                .map(|emulator| emulator.cores.len())
+                .sum(),
+            emulators: platform
+                .emulators
+                .iter()
+                .map(|emulator| EmulatorOption {
+                    id: emulator.id.clone(),
+                    cores: emulator.cores.iter().map(|core| core.id.clone()).collect(),
+                })
+                .collect(),
         })
         .collect();
 
@@ -640,7 +652,8 @@ fn load_platform_catalog(
         core_bindings: stats.core_bindings,
         distinct_cores: stats.distinct_cores,
         platforms_without_emulators: stats.platforms_without_emulators,
-        duplicate_ids: stats.duplicate_ids
+        duplicate_ids: stats
+            .duplicate_ids
             .into_iter()
             .map(|duplicate| DuplicatePlatformId {
                 id: duplicate.id,
@@ -779,8 +792,15 @@ fn load_game_details(
         .unwrap_or_default();
 
     let preferred_types = [
-        "image", "thumbnail", "fanart", "marquee", "screenshot",
-        "titleshot", "mix", "cartridge", "boxback",
+        "image",
+        "thumbnail",
+        "fanart",
+        "marquee",
+        "screenshot",
+        "titleshot",
+        "mix",
+        "cartridge",
+        "boxback",
     ];
 
     let image_data_url = preferred_types.iter().find_map(|preferred_type| {
@@ -846,7 +866,6 @@ fn build_launch_preview(
     core.plan_launch(&catalog, &platform_key, entry_index, &selection)
         .map_err(|error| error.to_string())
 }
-
 
 #[tauri::command]
 fn load_input_profiles(
@@ -925,10 +944,7 @@ fn load_user_state(app: tauri::AppHandle) -> Result<AppState, String> {
 }
 
 #[tauri::command]
-fn remember_platform_selection(
-    app: tauri::AppHandle,
-    platform_key: String,
-) -> Result<(), String> {
+fn remember_platform_selection(app: tauri::AppHandle, platform_key: String) -> Result<(), String> {
     let mut store = open_state_store(&app)?;
     store
         .set_last_selected_platform(platform_key)
@@ -944,10 +960,14 @@ fn toggle_game_favorite(
     let mut store = open_state_store(&app)?;
     let identity = GameIdentity::new(platform_key, game_path);
     if store.state().is_favorite(&identity) {
-        store.remove_favorite(&identity).map_err(|error| error.to_string())?;
+        store
+            .remove_favorite(&identity)
+            .map_err(|error| error.to_string())?;
         Ok(false)
     } else {
-        store.add_favorite(identity).map_err(|error| error.to_string())?;
+        store
+            .add_favorite(identity)
+            .map_err(|error| error.to_string())?;
         Ok(true)
     }
 }
@@ -991,16 +1011,13 @@ fn start_game_session(
     core_id: Option<String>,
     runtime_bindings: BTreeMap<String, String>,
 ) -> Result<SessionStartResult, String> {
-    let requested_paths = (
-        PathBuf::from(&systems_path),
-        PathBuf::from(&settings_path),
-    );
+    let requested_paths = (PathBuf::from(&systems_path), PathBuf::from(&settings_path));
     let mut runtime = desktop_runtime
         .lock()
         .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
 
-    let needs_new_core = runtime.session_core.is_none()
-        || runtime.session_config.as_ref() != Some(&requested_paths);
+    let needs_new_core =
+        runtime.session_core.is_none() || runtime.session_config.as_ref() != Some(&requested_paths);
 
     if needs_new_core {
         if runtime
@@ -1031,7 +1048,10 @@ fn start_game_session(
     let catalog = core
         .load_game_catalog(&platform_key, &gamelist_path)
         .map_err(|error| error.to_string())?;
-    let game_name = catalog.entries.get(entry_index).and_then(|entry| entry.name.clone());
+    let game_name = catalog
+        .entries
+        .get(entry_index)
+        .and_then(|entry| entry.name.clone());
     let selection = LaunchSelection::new(emulator_id, core_id);
     let plan = core
         .plan_launch(&catalog, &platform_key, entry_index, &selection)
@@ -1079,9 +1099,7 @@ fn list_game_sessions(
         .lock()
         .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
     match runtime.session_core.as_mut() {
-        Some(core) => core
-            .poll_all_sessions()
-            .map_err(|error| error.to_string()),
+        Some(core) => core.poll_all_sessions().map_err(|error| error.to_string()),
         None => Ok(Vec::new()),
     }
 }
@@ -1158,7 +1176,10 @@ mod installation_discovery_tests {
         let info = installation_info(Some(root.clone()), "TESTE".to_owned());
         assert!(info.config_files_found);
         let expected_systems = config.join("es_systems.cfg").to_string_lossy().into_owned();
-        assert_eq!(info.systems_path.as_deref(), Some(expected_systems.as_str()));
+        assert_eq!(
+            info.systems_path.as_deref(),
+            Some(expected_systems.as_str())
+        );
         assert!(info.roms_directory_exists);
         assert_eq!(normalize_root_directory(&config), root);
 

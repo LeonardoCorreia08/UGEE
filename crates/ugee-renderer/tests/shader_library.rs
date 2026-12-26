@@ -28,7 +28,6 @@ fn shader_wgsl_e_sintaticamente_valido() {
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::all(),
     );
-    validator
-        .validate(&module)
+    validator.validate(&module)
         .expect("o shader WGSL precisa passar pela validação semântica");
 }

@@ -3,10 +3,7 @@ use ugee_ai::AiRequest;
 #[test]
 fn diagnostics_request_uses_json_lines_contract() {
     let value = serde_json::to_value(AiRequest::Diagnostics).expect("request serializável");
-    assert_eq!(
-        value.get("op").and_then(|value| value.as_str()),
-        Some("diagnostics")
-    );
+    assert_eq!(value.get("op").and_then(|value| value.as_str()), Some("diagnostics"));
 }
 
 #[test]

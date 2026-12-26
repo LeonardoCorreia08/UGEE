@@ -34,22 +34,10 @@ pub struct QuadGeometry {
 impl QuadGeometry {
     pub fn new(device: &wgpu::Device) -> Self {
         let vertices = [
-            Vertex {
-                position: [-1.0, -1.0],
-                uv: [0.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, -1.0],
-                uv: [1.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, 1.0],
-                uv: [1.0, 0.0],
-            },
-            Vertex {
-                position: [-1.0, 1.0],
-                uv: [0.0, 0.0],
-            },
+            Vertex { position: [-1.0, -1.0], uv: [0.0, 1.0] },
+            Vertex { position: [ 1.0, -1.0], uv: [1.0, 1.0] },
+            Vertex { position: [ 1.0,  1.0], uv: [1.0, 0.0] },
+            Vertex { position: [-1.0,  1.0], uv: [0.0, 0.0] },
         ];
         let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -62,10 +50,6 @@ impl QuadGeometry {
             contents: bytemuck::cast_slice(&indices),
             usage: wgpu::BufferUsages::INDEX,
         });
-        Self {
-            vertex_buffer,
-            index_buffer,
-            index_count: indices.len() as u32,
-        }
+        Self { vertex_buffer, index_buffer, index_count: indices.len() as u32 }
     }
 }

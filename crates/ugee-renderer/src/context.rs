@@ -27,11 +27,9 @@ impl GraphicsContext {
         target: impl Into<wgpu::SurfaceTarget<'window>>,
     ) -> Result<(Self, wgpu::Surface<'window>), RendererError> {
         let instance = create_instance(config.backends);
-        let surface = instance.create_surface(target).map_err(|error| {
-            RendererError::SurfaceCreationFailed {
-                reason: error.to_string(),
-            }
-        })?;
+        let surface = instance
+            .create_surface(target)
+            .map_err(|error| RendererError::SurfaceCreationFailed { reason: error.to_string() })?;
         let adapter = request_adapter(&instance, &config, Some(&surface)).await?;
         let context = Self::finish_initialization(instance, adapter, config).await?;
         Ok((context, surface))
@@ -55,40 +53,20 @@ impl GraphicsContext {
             required_limits,
             ..Default::default()
         };
-        let (device, queue) = adapter.request_device(&descriptor).await.map_err(|error| {
-            RendererError::DeviceCreationFailed {
-                reason: error.to_string(),
-            }
-        })?;
+        let (device, queue) = adapter
+            .request_device(&descriptor)
+            .await
+            .map_err(|error| RendererError::DeviceCreationFailed { reason: error.to_string() })?;
 
-        Ok(Self {
-            instance,
-            adapter,
-            device,
-            queue,
-            adapter_info,
-            capabilities,
-        })
+        Ok(Self { instance, adapter, device, queue, adapter_info, capabilities })
     }
 
-    pub fn instance(&self) -> &wgpu::Instance {
-        &self.instance
-    }
-    pub fn adapter(&self) -> &wgpu::Adapter {
-        &self.adapter
-    }
-    pub fn device(&self) -> &wgpu::Device {
-        &self.device
-    }
-    pub fn queue(&self) -> &wgpu::Queue {
-        &self.queue
-    }
-    pub fn adapter_info(&self) -> &GpuAdapterInfo {
-        &self.adapter_info
-    }
-    pub fn capabilities(&self) -> &GpuCapabilities {
-        &self.capabilities
-    }
+    pub fn instance(&self) -> &wgpu::Instance { &self.instance }
+    pub fn adapter(&self) -> &wgpu::Adapter { &self.adapter }
+    pub fn device(&self) -> &wgpu::Device { &self.device }
+    pub fn queue(&self) -> &wgpu::Queue { &self.queue }
+    pub fn adapter_info(&self) -> &GpuAdapterInfo { &self.adapter_info }
+    pub fn capabilities(&self) -> &GpuCapabilities { &self.capabilities }
 
     /// Cria uma superfície a partir do handle de janela fornecido pela GUI.
     /// Para selecionar o adaptador compatível com a janela, prefira
@@ -99,9 +77,7 @@ impl GraphicsContext {
     ) -> Result<wgpu::Surface<'window>, RendererError> {
         self.instance
             .create_surface(target)
-            .map_err(|error| RendererError::SurfaceCreationFailed {
-                reason: error.to_string(),
-            })
+            .map_err(|error| RendererError::SurfaceCreationFailed { reason: error.to_string() })
     }
 }
 
@@ -119,9 +95,7 @@ async fn request_adapter(
             apply_limit_buckets: false,
         })
         .await
-        .map_err(|error| RendererError::AdapterUnavailable {
-            reason: error.to_string(),
-        })
+        .map_err(|error| RendererError::AdapterUnavailable { reason: error.to_string() })
 }
 
 /// Enumera os adaptadores disponíveis sem criar um Device.

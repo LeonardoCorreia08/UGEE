@@ -110,58 +110,18 @@ pub(crate) fn frame_request(
     height: u32,
 ) -> AiRequest {
     match operation {
-        FrameOperation::Upscale {
-            scale,
-            model_id,
-            preserve_pixel_art,
-            tile_size,
-            device,
-        } => AiRequest::Upscale {
-            input_path,
-            output_path,
-            width,
-            height,
-            scale,
-            model_id,
-            preserve_pixel_art,
-            tile_size,
-            device,
+        FrameOperation::Upscale { scale, model_id, preserve_pixel_art, tile_size, device } => AiRequest::Upscale {
+            input_path, output_path, width, height, scale, model_id,
+            preserve_pixel_art, tile_size, device,
         },
-        FrameOperation::ReconstructTexture {
-            scale,
-            model_id,
-            preserve_pixel_art,
-            tile_size,
-            strength,
-            device,
-        } => AiRequest::ReconstructTexture {
-            input_path,
-            output_path,
-            width,
-            height,
-            scale,
-            model_id,
-            preserve_pixel_art,
-            tile_size,
-            strength,
-            device,
+        FrameOperation::ReconstructTexture { scale, model_id, preserve_pixel_art, tile_size, strength, device } => AiRequest::ReconstructTexture {
+            input_path, output_path, width, height, scale, model_id,
+            preserve_pixel_art, tile_size, strength, device,
         },
-        FrameOperation::Enhance {
-            contrast,
-            color,
-            sharpness,
-            denoise_radius,
-            device,
-        } => AiRequest::Enhance {
-            input_path,
-            output_path,
-            width,
-            height,
-            contrast,
-            color,
-            sharpness,
-            denoise_radius,
-            device,
+        FrameOperation::Enhance { contrast, color, sharpness, denoise_radius, device } => AiRequest::Enhance {
+            input_path, output_path, width, height, contrast, color,
+            sharpness, denoise_radius, device,
         },
     }
 }
+

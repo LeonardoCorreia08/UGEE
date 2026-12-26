@@ -1,28 +1,22 @@
 use crate::{AssetCatalog, AssetInput, AssetKind, HdAssetRecord, PackageError};
 use sha2::{Digest, Sha256};
-use std::{
-    fs,
-    io::Read,
-    path::{Path, PathBuf},
-};
+use std::{fs, io::Read, path::{Path, PathBuf}};
+
 
 impl AssetCatalog {
     /// Converte os registros catalogados em entradas prontas para `build_package`.
     /// Os caminhos de origem permanecem fora do manifesto distribuído.
     pub fn build_inputs(&self, root: impl AsRef<Path>) -> Vec<AssetInput> {
         let root = root.as_ref();
-        self.assets
-            .iter()
-            .map(|asset| AssetInput {
-                logical_id: asset.logical_id.clone(),
-                source_path: root.join(&asset.asset_path),
-                original_path: asset.original_path.clone(),
-                kind: asset.kind,
-                format: asset.format.clone(),
-                width: asset.width,
-                height: asset.height,
-            })
-            .collect()
+        self.assets.iter().map(|asset| AssetInput {
+            logical_id: asset.logical_id.clone(),
+            source_path: root.join(&asset.asset_path),
+            original_path: asset.original_path.clone(),
+            kind: asset.kind,
+            format: asset.format.clone(),
+            width: asset.width,
+            height: asset.height,
+        }).collect()
     }
 }
 
@@ -35,10 +29,7 @@ pub fn scan_asset_directory(
 ) -> Result<AssetCatalog, PackageError> {
     let root = root.as_ref();
     if !root.is_dir() {
-        return Err(PackageError::InvalidManifest(format!(
-            "diretório de recursos não encontrado: {}",
-            root.display()
-        )));
+        return Err(PackageError::InvalidManifest(format!("diretório de recursos não encontrado: {}", root.display())));
     }
     let mut files = Vec::new();
     collect_files(root, root, &mut files)?;
@@ -46,15 +37,9 @@ pub fn scan_asset_directory(
 
     let mut assets = Vec::with_capacity(files.len());
     for path in files {
-        let relative = path
-            .strip_prefix(root)
-            .map_err(|_| PackageError::InvalidArchive("arquivo escapou da pasta-base".into()))?;
+        let relative = path.strip_prefix(root).map_err(|_| PackageError::InvalidArchive("arquivo escapou da pasta-base".into()))?;
         let relative_text = relative.to_string_lossy().replace('\\', "/");
-        let extension = path
-            .extension()
-            .and_then(|value| value.to_str())
-            .unwrap_or("bin")
-            .to_ascii_lowercase();
+        let extension = path.extension().and_then(|value| value.to_str()).unwrap_or("bin").to_ascii_lowercase();
         let logical_id = relative_text.to_ascii_lowercase();
         let (width, height) = (None, None);
         assets.push(HdAssetRecord {
@@ -70,35 +55,20 @@ pub fn scan_asset_directory(
         });
     }
 
-    Ok(AssetCatalog {
-        game_id: game_id.into(),
-        platform_id: platform_id.into(),
-        assets,
-    })
+    Ok(AssetCatalog { game_id: game_id.into(), platform_id: platform_id.into(), assets })
 }
 
-fn collect_files(
-    root: &Path,
-    current: &Path,
-    output: &mut Vec<PathBuf>,
-) -> Result<(), PackageError> {
+fn collect_files(root: &Path, current: &Path, output: &mut Vec<PathBuf>) -> Result<(), PackageError> {
     for entry in fs::read_dir(current)? {
         let entry = entry?;
         let path = entry.path();
         let metadata = fs::symlink_metadata(&path)?;
-        if metadata.file_type().is_symlink() {
-            continue;
-        }
+        if metadata.file_type().is_symlink() { continue; }
         if metadata.is_dir() {
             collect_files(root, &path, output)?;
         } else if metadata.is_file() {
             let relative = path.strip_prefix(root).unwrap_or(&path);
-            if relative
-                .components()
-                .any(|part| part.as_os_str().to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
+            if relative.components().any(|part| part.as_os_str().to_string_lossy().starts_with('.')) { continue; }
             output.push(path);
         }
     }
@@ -107,9 +77,7 @@ fn collect_files(
 
 fn classify_extension(extension: &str) -> AssetKind {
     match extension {
-        "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "dds" | "ktx" | "ktx2" => {
-            AssetKind::Texture
-        }
+        "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "dds" | "ktx" | "ktx2" => AssetKind::Texture,
         "gif" | "avif" | "heic" => AssetKind::Image,
         "wgsl" | "glsl" | "hlsl" | "spv" => AssetKind::Shader,
         "obj" | "gltf" | "glb" | "fbx" => AssetKind::Model,
@@ -124,9 +92,7 @@ pub(crate) fn sha256_file(path: &Path) -> Result<String, PackageError> {
     let mut buffer = [0u8; 64 * 1024];
     loop {
         let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
+        if read == 0 { break; }
         hasher.update(&buffer[..read]);
     }
     let digest = hasher.finalize();

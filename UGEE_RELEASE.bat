@@ -1,71 +1,16 @@
 @echo off
 setlocal EnableExtensions
 chcp 65001 >nul
-title UGEE - Compilação de distribuição
-
-set "UGEE_ROOT=%~dp0"
-set "DESKTOP_DIR=%UGEE_ROOT%desktop"
-
-echo.
-echo ============================================
-echo          UGEE - GERAR INSTALADORES
-echo ============================================
-echo.
-
-if not exist "%DESKTOP_DIR%\package.json" (
-  echo [ERRO] Pasta desktop não encontrada: "%DESKTOP_DIR%"
-  pause
-  exit /b 1
-)
-
-where node >nul 2>nul
+title UGEE - Gerar distribuição
+set "ROOT=%~dp0"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\Build-UGEE-Release.ps1" %*
 if errorlevel 1 (
-  echo [ERRO] Node.js não encontrado no PATH.
+  echo.
+  echo [ERRO] A geração da distribuição falhou.
   pause
   exit /b 1
 )
-
-where npm.cmd >nul 2>nul
-if errorlevel 1 (
-  echo [ERRO] npm.cmd não encontrado no PATH.
-  pause
-  exit /b 1
-)
-
-where cargo >nul 2>nul
-if errorlevel 1 (
-  echo [ERRO] Rust/Cargo não encontrado no PATH.
-  pause
-  exit /b 1
-)
-
-pushd "%DESKTOP_DIR%"
-
-if not exist "node_modules" (
-  echo [1/2] Instalando dependências do desktop...
-  call npm.cmd install
-  if errorlevel 1 goto :failed
-) else (
-  echo [1/2] Dependências npm já instaladas.
-)
-
 echo.
-echo [2/2] Compilando UGEE e gerando instaladores MSI/NSIS...
-call npm.cmd run tauri build
-if errorlevel 1 goto :failed
-
-echo.
-echo [OK] Compilação concluída.
-echo Os instaladores devem estar em:
-echo %DESKTOP_DIR%\src-tauri\target\release\bundle
-popd
-explorer "%DESKTOP_DIR%\src-tauri\target\release\bundle"
+echo [OK] Distribuição UGEE gerada em artifacts\release.
 pause
 exit /b 0
-
-:failed
-echo.
-echo [ERRO] A compilação falhou. Consulte as últimas mensagens acima.
-popd
-pause
-exit /b 1

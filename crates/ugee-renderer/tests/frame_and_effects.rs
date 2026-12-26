@@ -30,8 +30,7 @@ fn efeitos_sao_limitados_a_intervalos_seguros() {
         saturation: 5.0,
         bloom_threshold: 2.0,
         dithering_intensity: 1.0,
-    }
-    .sanitized();
+    }.sanitized();
     assert_eq!(clean.scanline_intensity, 1.0);
     assert_eq!(clean.vignette_intensity, 0.0);
     assert_eq!(clean.bloom_intensity, 2.0);

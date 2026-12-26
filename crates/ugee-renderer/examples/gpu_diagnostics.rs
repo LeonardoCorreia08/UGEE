@@ -8,28 +8,15 @@ fn main() {
     println!("Adaptadores encontrados: {}", adapters.len());
     for (index, adapter) in adapters.iter().enumerate() {
         println!("\nGPU #{index}: {}", adapter.name);
-        println!(
-            "  Tipo/backend: {} / {}",
-            adapter.device_type, adapter.backend
-        );
-        println!(
-            "  Vendor/Device: {:#06X} / {:#06X}",
-            adapter.vendor_id, adapter.device_id
-        );
+        println!("  Tipo/backend: {} / {}", adapter.device_type, adapter.backend);
+        println!("  Vendor/Device: {:#06X} / {:#06X}", adapter.vendor_id, adapter.device_id);
         println!("  Driver: {} — {}", adapter.driver, adapter.driver_info);
     }
     match pollster::block_on(GraphicsContext::initialize(RendererConfig::default())) {
         Ok(context) => {
             println!("\nInicialização UGEE: OK");
-            println!(
-                "GPU selecionada: {} ({})",
-                context.adapter_info().name,
-                context.adapter_info().backend
-            );
-            println!(
-                "Limite de textura 2D: {}",
-                context.capabilities().max_texture_dimension_2d
-            );
+            println!("GPU selecionada: {} ({})", context.adapter_info().name, context.adapter_info().backend);
+            println!("Limite de textura 2D: {}", context.capabilities().max_texture_dimension_2d);
             println!("Device e Queue: criados");
         }
         Err(error) => {

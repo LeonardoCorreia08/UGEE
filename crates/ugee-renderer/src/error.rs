@@ -16,24 +16,14 @@ pub enum RendererError {
 impl fmt::Display for RendererError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::AdapterUnavailable { reason } => {
-                write!(f, "adaptador gráfico indisponível: {reason}")
-            }
-            Self::DeviceCreationFailed { reason } => {
-                write!(f, "falha ao criar Device/Queue: {reason}")
-            }
-            Self::SurfaceCreationFailed { reason } => {
-                write!(f, "falha ao criar superfície de apresentação: {reason}")
-            }
+            Self::AdapterUnavailable { reason } => write!(f, "adaptador gráfico indisponível: {reason}"),
+            Self::DeviceCreationFailed { reason } => write!(f, "falha ao criar Device/Queue: {reason}"),
+            Self::SurfaceCreationFailed { reason } => write!(f, "falha ao criar superfície de apresentação: {reason}"),
             Self::SurfaceUnsupported { reason } => write!(f, "superfície não suportada: {reason}"),
-            Self::SurfaceAcquireFailed { reason } => {
-                write!(f, "falha ao adquirir frame da superfície: {reason}")
-            }
+            Self::SurfaceAcquireFailed { reason } => write!(f, "falha ao adquirir frame da superfície: {reason}"),
             Self::InvalidFrame { reason } => write!(f, "frame inválido: {reason}"),
             Self::InvalidRenderTarget { reason } => write!(f, "render target inválido: {reason}"),
-            Self::InvalidConfiguration { reason } => {
-                write!(f, "configuração gráfica inválida: {reason}")
-            }
+            Self::InvalidConfiguration { reason } => write!(f, "configuração gráfica inválida: {reason}"),
         }
     }
 }

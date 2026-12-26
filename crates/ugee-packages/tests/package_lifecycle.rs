@@ -1,8 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
-};
+use std::{fs, path::{Path, PathBuf}, sync::atomic::{AtomicU64, Ordering}};
 use ugee_packages::{
     AssetInput, AssetKind, BuildPackageRequest, HdPackageManifest, PackageDependency,
     PackageManager, build_package, scan_asset_directory, validate_archive,
@@ -20,13 +16,7 @@ fn temp_dir(label: &str) -> PathBuf {
 
 fn create_package(output: &Path, source: &Path, package_id: &str, version: &str) {
     fs::write(source, b"fake-hd-texture-rgba-payload").unwrap();
-    let manifest = HdPackageManifest::new(
-        package_id,
-        "Pacote de teste",
-        version,
-        "sample-game",
-        "saturn",
-    );
+    let manifest = HdPackageManifest::new(package_id, "Pacote de teste", version, "sample-game", "saturn");
     let request = BuildPackageRequest {
         manifest,
         assets: vec![AssetInput {
@@ -61,42 +51,23 @@ fn builds_validates_installs_and_resolves_hd_asset() {
     assert!(repeated.already_installed);
     manager.validate_installed("sample-hd", "1.0.0").unwrap();
 
-    let profile = manager
-        .activate("sample-game", "saturn", "sample-hd", "1.0.0")
-        .unwrap();
+    let profile = manager.activate("sample-game", "saturn", "sample-hd", "1.0.0").unwrap();
     assert_eq!(profile.active_packages.len(), 1);
-    let resolved = manager
-        .resolve_asset(
-            "sample-game",
-            "saturn",
-            "textures/title-screen",
-            "romfs:/textures/title-screen.png",
-        )
-        .unwrap();
+    let resolved = manager.resolve_asset(
+        "sample-game", "saturn", "textures/title-screen", "romfs:/textures/title-screen.png",
+    ).unwrap();
     assert!(!resolved.used_original_fallback);
     assert!(Path::new(&resolved.resolved_path).is_file());
     fs::write(&resolved.resolved_path, b"tampered-resource").unwrap();
-    let corrupted = manager
-        .resolve_asset(
-            "sample-game",
-            "saturn",
-            "textures/title-screen",
-            "romfs:/textures/title-screen.png",
-        )
-        .unwrap();
+    let corrupted = manager.resolve_asset(
+        "sample-game", "saturn", "textures/title-screen", "romfs:/textures/title-screen.png",
+    ).unwrap();
     assert!(corrupted.used_original_fallback);
 
-    manager
-        .deactivate("sample-game", "saturn", "sample-hd")
-        .unwrap();
-    let fallback = manager
-        .resolve_asset(
-            "sample-game",
-            "saturn",
-            "textures/title-screen",
-            "romfs:/textures/title-screen.png",
-        )
-        .unwrap();
+    manager.deactivate("sample-game", "saturn", "sample-hd").unwrap();
+    let fallback = manager.resolve_asset(
+        "sample-game", "saturn", "textures/title-screen", "romfs:/textures/title-screen.png",
+    ).unwrap();
     assert!(fallback.used_original_fallback);
     assert_eq!(fallback.resolved_path, "romfs:/textures/title-screen.png");
     fs::remove_dir_all(base).unwrap();
@@ -111,40 +82,22 @@ fn rollback_restores_previous_active_package_set() {
     let archive_b = base.join("b.ugeehd");
     create_package(&archive_a, &source_a, "sample-hd", "1.0.0");
     fs::write(&source_b, b"new-hd-texture").unwrap();
-    let mut manifest_b = HdPackageManifest::new(
-        "sample-hd",
-        "Pacote de teste",
-        "2.0.0",
-        "sample-game",
-        "saturn",
-    );
+    let mut manifest_b = HdPackageManifest::new("sample-hd", "Pacote de teste", "2.0.0", "sample-game", "saturn");
     manifest_b.description = Some("Atualização".into());
-    build_package(
-        &archive_b,
-        BuildPackageRequest {
-            manifest: manifest_b,
-            assets: vec![AssetInput {
-                logical_id: "textures/title-screen".into(),
-                source_path: source_b,
-                original_path: "romfs:/textures/title-screen.png".into(),
-                kind: AssetKind::Texture,
-                format: "png".into(),
-                width: None,
-                height: None,
-            }],
-        },
-    )
-    .unwrap();
+    build_package(&archive_b, BuildPackageRequest {
+        manifest: manifest_b,
+        assets: vec![AssetInput {
+            logical_id: "textures/title-screen".into(), source_path: source_b,
+            original_path: "romfs:/textures/title-screen.png".into(), kind: AssetKind::Texture,
+            format: "png".into(), width: None, height: None,
+        }],
+    }).unwrap();
 
     let manager = PackageManager::new(base.join("manager"));
     manager.install_archive(&archive_a).unwrap();
     manager.install_archive(&archive_b).unwrap();
-    manager
-        .activate("sample-game", "saturn", "sample-hd", "1.0.0")
-        .unwrap();
-    manager
-        .activate("sample-game", "saturn", "sample-hd", "2.0.0")
-        .unwrap();
+    manager.activate("sample-game", "saturn", "sample-hd", "1.0.0").unwrap();
+    manager.activate("sample-game", "saturn", "sample-hd", "2.0.0").unwrap();
     let rolled_back = manager.rollback("sample-game", "saturn").unwrap();
     assert_eq!(rolled_back.active_packages[0].package_version, "1.0.0");
     fs::remove_dir_all(base).unwrap();
@@ -159,29 +112,17 @@ fn dependency_minimum_version_is_enforced() {
 
     let source_addon = base.join("addon.png");
     fs::write(&source_addon, b"addon").unwrap();
-    let mut addon_manifest =
-        HdPackageManifest::new("addon-assets", "Addon", "1.0.0", "sample-game", "saturn");
-    addon_manifest.dependencies.push(PackageDependency {
-        package_id: "base-assets".into(),
-        minimum_version: Some("2.0.0".into()),
-    });
+    let mut addon_manifest = HdPackageManifest::new("addon-assets", "Addon", "1.0.0", "sample-game", "saturn");
+    addon_manifest.dependencies.push(PackageDependency { package_id: "base-assets".into(), minimum_version: Some("2.0.0".into()) });
     let addon_archive = base.join("addon.ugeehd");
-    build_package(
-        &addon_archive,
-        BuildPackageRequest {
-            manifest: addon_manifest,
-            assets: vec![AssetInput {
-                logical_id: "textures/addon".into(),
-                source_path: source_addon,
-                original_path: "romfs:/textures/addon.png".into(),
-                kind: AssetKind::Texture,
-                format: "png".into(),
-                width: None,
-                height: None,
-            }],
-        },
-    )
-    .unwrap();
+    build_package(&addon_archive, BuildPackageRequest {
+        manifest: addon_manifest,
+        assets: vec![AssetInput {
+            logical_id: "textures/addon".into(), source_path: source_addon,
+            original_path: "romfs:/textures/addon.png".into(), kind: AssetKind::Texture,
+            format: "png".into(), width: None, height: None,
+        }],
+    }).unwrap();
 
     let manager = PackageManager::new(base.join("manager"));
     manager.install_archive(&base_archive).unwrap();
@@ -211,13 +152,9 @@ fn uninstall_requires_inactive_package_and_cleared_rollback_history() {
     create_package(&archive, &source, "sample-hd", "1.0.0");
     let manager = PackageManager::new(base.join("manager"));
     manager.install_archive(&archive).unwrap();
-    manager
-        .activate("sample-game", "saturn", "sample-hd", "1.0.0")
-        .unwrap();
+    manager.activate("sample-game", "saturn", "sample-hd", "1.0.0").unwrap();
     assert!(manager.uninstall("sample-hd", "1.0.0").is_err());
-    manager
-        .deactivate("sample-game", "saturn", "sample-hd")
-        .unwrap();
+    manager.deactivate("sample-game", "saturn", "sample-hd").unwrap();
     assert!(manager.uninstall("sample-hd", "1.0.0").is_err());
     manager.clear_history("sample-game", "saturn").unwrap();
     manager.uninstall("sample-hd", "1.0.0").unwrap();
