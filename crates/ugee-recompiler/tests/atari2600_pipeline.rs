@@ -51,8 +51,10 @@ fn analyzes_enduro_style_atari2600_cartridge_from_reset_vector() {
             "As instruções com lifting e lowering disponíveis podem ser recompiladas para x86-64",
         )
     }));
-    assert!(!report.warnings.iter().any(|warning| {
-        warning.contains("lifting 6507 para IR está parcialmente habilitado")
-    }));
+    assert!(
+        !report.warnings.iter().any(|warning| {
+            warning.contains("lifting 6507 para IR está parcialmente habilitado")
+        })
+    );
     assert!(report.binary_identification.is_some());
 }

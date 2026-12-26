@@ -25,6 +25,7 @@ members = [
     "crates/ugee-binary",
     "crates/ugee-recompiler",
     "crates/ugee-inspect",
+    "crates/ugee-ffi",
 ]
 
 [workspace.package]

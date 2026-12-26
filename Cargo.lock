@@ -411,6 +411,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ugee-ffi"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "ugee-binary",
+ "ugee-launch",
+ "ugee-recompiler",
+ "ugee-runtime",
+]
+
+[[package]]
 name = "ugee-index"
 version = "0.1.0"
 dependencies = [

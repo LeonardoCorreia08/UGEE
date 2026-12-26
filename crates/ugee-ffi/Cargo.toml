@@ -1,0 +1,18 @@
+[package]
+name = "ugee-ffi"
+version.workspace = true
+edition.workspace = true
+description = "C ABI e wrappers C++ para interoperabilidade com o UGEE"
+
+[lib]
+name = "ugee_ffi"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10.9"
+ugee-binary = { path = "../ugee-binary" }
+ugee-launch = { path = "../ugee-launch" }
+ugee-recompiler = { path = "../ugee-recompiler" }
+ugee-runtime = { path = "../ugee-runtime" }
