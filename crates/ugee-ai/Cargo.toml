@@ -1,0 +1,11 @@
+[package]
+name = "ugee-ai"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+description = "Ponte assíncrona entre o núcleo Rust do UGEE e os serviços Python/PyTorch de IA gráfica"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ugee-renderer = { path = "../ugee-renderer" }

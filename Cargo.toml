@@ -27,6 +27,7 @@ members = [
     "crates/ugee-inspect",
     "crates/ugee-ffi",
     "crates/ugee-renderer",
+    "crates/ugee-ai",
 ]
 
 [workspace.package]

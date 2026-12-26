@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: ugee-ai
+Version: 0.1.0
+Summary: Serviços Python/PyTorch de upscaling, restauração e processamento de imagens do UGEE
+Requires-Python: >=3.11
+Requires-Dist: numpy>=1.26
+Requires-Dist: Pillow>=10.4
+Provides-Extra: training
+Requires-Dist: torch>=2.10; extra == "training"
+Provides-Extra: metrics
+Requires-Dist: scikit-image>=0.24; extra == "metrics"
+Provides-Extra: test
+Requires-Dist: pytest>=8.0; extra == "test"

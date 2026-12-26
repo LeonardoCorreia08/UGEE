@@ -24,3 +24,4 @@ ugee-input = { path = "../ugee-input" }
 ugee-binary = { path = "../ugee-binary" }
 ugee-recompiler = { path = "../ugee-recompiler" }
 ugee-renderer = { path = "../ugee-renderer" }
+ugee-ai = { path = "../ugee-ai" }

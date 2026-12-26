@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ugee-ai"
+version = "0.1.0"
+description = "Serviços Python/PyTorch de upscaling, restauração e processamento de imagens do UGEE"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "Pillow>=10.4",
+]
+
+[project.optional-dependencies]
+training = ["torch>=2.10"]
+metrics = ["scikit-image>=0.24"]
+test = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ugee_ai*"]

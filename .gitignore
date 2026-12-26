@@ -5,6 +5,11 @@
 .DS_Store
 Thumbs.db
 
+# Ambientes virtuais Python
+/.venv-ai/
+.venv/
+venv/
+
 # Configuracoes locais que podem conter credenciais ou dados pessoais
 **/es_settings.cfg
 **/es_systems.cfg

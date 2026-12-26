@@ -77,3 +77,8 @@ pub use ugee_recompiler::{
 pub mod graphics {
     pub use ugee_renderer::*;
 }
+
+/// Serviços de inteligência artificial do UGEE (runtime Python/PyTorch).
+pub mod ai {
+    pub use ugee_ai::*;
+}
