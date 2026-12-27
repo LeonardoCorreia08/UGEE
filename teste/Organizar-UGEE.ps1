@@ -1,4 +1,4 @@
-[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+﻿[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
 param()
 
 $ErrorActionPreference = 'Stop'
@@ -532,10 +532,52 @@ if (Test-Path -LiteralPath $cratesRoot -PathType Container) {
     }
 }
 
+# UGEE_ROOT_LAYOUT_V2 — mantém instaladores e arquivos locais fora da raiz.
+$layoutInstallerNames = @('Install-UGEE.ps1', 'Install-UGEE-Desktop.ps1', 'Uninstall-UGEE.ps1', 'Update-UGEE.ps1')
+foreach ($layoutName in $layoutInstallerNames) {
+    $layoutSource = Join-Path $Root $layoutName
+    $layoutDestination = Join-Path $Root (Join-Path 'scripts' $layoutName)
+    if (Test-Path -LiteralPath $layoutSource -PathType Leaf) {
+        $layoutScriptsRoot = Join-Path $Root 'scripts'
+        New-Item -ItemType Directory -Path $layoutScriptsRoot -Force | Out-Null
+        if (-not (Test-Path -LiteralPath $layoutDestination -PathType Leaf)) {
+            Move-Item -LiteralPath $layoutSource -Destination $layoutDestination
+        } else {
+            $left = (Get-FileHash -LiteralPath $layoutSource -Algorithm SHA256).Hash
+            $right = (Get-FileHash -LiteralPath $layoutDestination -Algorithm SHA256).Hash
+            if ($left -eq $right) {
+                Remove-Item -LiteralPath $layoutSource -Force
+            } else {
+                $archiveDir = Join-Path $TestRoot 'historico\scripts-raiz'
+                New-Item -ItemType Directory -Path $archiveDir -Force | Out-Null
+                $archive = Join-Path $archiveDir ($layoutName + '.' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.legacy')
+                Move-Item -LiteralPath $layoutSource -Destination $archive
+            }
+        }
+    }
+}
+$layoutPlatformsSource = Join-Path $Root 'platforms.json'
+if (Test-Path -LiteralPath $layoutPlatformsSource -PathType Leaf) {
+    $layoutPlatformsDirectory = Join-Path $TestRoot 'artefatos\locais'
+    New-Item -ItemType Directory -Path $layoutPlatformsDirectory -Force | Out-Null
+    $layoutPlatformsDestination = Join-Path $layoutPlatformsDirectory 'platforms.json'
+    if (-not (Test-Path -LiteralPath $layoutPlatformsDestination -PathType Leaf)) {
+        Move-Item -LiteralPath $layoutPlatformsSource -Destination $layoutPlatformsDestination
+    } else {
+        $left = (Get-FileHash -LiteralPath $layoutPlatformsSource -Algorithm SHA256).Hash
+        $right = (Get-FileHash -LiteralPath $layoutPlatformsDestination -Algorithm SHA256).Hash
+        if ($left -eq $right) {
+            Remove-Item -LiteralPath $layoutPlatformsSource -Force
+        } else {
+            $archive = Join-Path $layoutPlatformsDirectory ('platforms.' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.json')
+            Move-Item -LiteralPath $layoutPlatformsSource -Destination $archive
+        }
+    }
+}
 Write-Host ''
 Write-Host '[UGEE] Reorganização concluída.' -ForegroundColor Green
 Write-Host "[UGEE] Pasta central: $TestRoot"
-Write-Host '[UGEE] A raiz mantém manifests, README, launcher e scripts de instalação/atualização.'
+Write-Host '[UGEE] A raiz mantém manifests, README e launcher; instaladores ficam em scripts/.'
 Write-Host '[UGEE] Testes inline #[cfg(test)] continuam nos módulos Rust; os arquivos independentes foram centralizados em teste/.'
 Write-Host '[UGEE] Referências Rust include_str! e caminhos dos fixtures foram atualizados para teste/.'
 Write-Host '[UGEE] Nenhum build, cargo test, npm ou validação foi executado por este organizador.'

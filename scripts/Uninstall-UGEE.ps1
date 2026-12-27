@@ -1,5 +1,5 @@
-param(
-    [string]$InstallRoot = $PSScriptRoot,
+﻿param(
+    [string]$InstallRoot = $(if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'install-state.json') -PathType Leaf) { $PSScriptRoot } else { Join-Path $env:LOCALAPPDATA 'UGEE\Runtime' })
     [switch]$RemoveUserData,
     [switch]$NoRegistry
 )

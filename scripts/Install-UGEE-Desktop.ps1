@@ -1,15 +1,21 @@
-param(
+﻿param(
     [string]$BundleRoot = (Join-Path $PSScriptRoot 'desktop-bundles'),
     [ValidateSet('Auto', 'NSIS', 'MSI')][string]$InstallerType = 'Auto',
     [switch]$Silent
 )
 
 $ErrorActionPreference = 'Stop'
+# UGEE_COMMON_RESOLVER_V2
+$commonScript = Join-Path $PSScriptRoot 'Release.Common.ps1'
+if (-not (Test-Path -LiteralPath $commonScript -PathType Leaf)) {
+    $commonScript = Join-Path $PSScriptRoot 'scripts\Release.Common.ps1'
+}
+if (-not (Test-Path -LiteralPath $commonScript -PathType Leaf)) {
+    throw 'Release.Common.ps1 não foi encontrado ao lado do instalador nem em scripts/.'
+}
+. $commonScript
 if ($env:OS -ne 'Windows_NT') { throw 'O instalador desktop do UGEE é destinado ao Windows.' }
 $BundleRoot = [IO.Path]::GetFullPath($BundleRoot)
-$commonScript = Join-Path $PSScriptRoot 'scripts\Release.Common.ps1'
-if (-not (Test-Path -LiteralPath $commonScript -PathType Leaf)) { throw 'scripts/Release.Common.ps1 não encontrado; execute este instalador a partir de um release UGEE completo.' }
-. $commonScript
 $releaseManifest = Test-UgeeReleasePayload -Root $PSScriptRoot
 if ($releaseManifest.containsDesktopApp -ne $true) { throw 'Este release não contém o aplicativo desktop Tauri.' }
 if (-not (Test-Path -LiteralPath $BundleRoot -PathType Container)) {

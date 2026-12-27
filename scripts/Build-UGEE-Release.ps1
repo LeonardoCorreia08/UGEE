@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = '',
     [string]$OutputDirectory = '.\artifacts\release',
     [switch]$SkipValidation,
@@ -116,17 +116,25 @@ foreach ($file in @('BLOCO5_MOTOR_GRAFICO.md', 'BLOCO6_INTELIGENCIA_ARTIFICIAL.m
     if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination (Join-Path $stage 'docs') -Force }
 }
 Copy-Item -Path (Join-Path $Root 'docs\release\*') -Destination (Join-Path $stage 'docs\release') -Recurse -Force
-Get-ChildItem -LiteralPath (Join-Path $Root 'scripts') -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $stage 'scripts') -Force }
+# UGEE_COPY_NON_INSTALLERS_V2
+$installerScriptNames = @('Install-UGEE.ps1', 'Install-UGEE-Desktop.ps1', 'Update-UGEE.ps1', 'Uninstall-UGEE.ps1')
+Get-ChildItem -LiteralPath (Join-Path $Root 'scripts') -File |
+    Where-Object { $_.Name -notin $installerScriptNames } |
+    ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $stage 'scripts') -Force }
 Copy-Item -LiteralPath (Join-Path $Root 'teste\validacao\blocos\validar_bloco8.ps1') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $Root 'README.md') -Destination $stage -Force
 foreach ($batchFile in @('UGEE_RELEASE.bat', 'UGEE_RELEASE_DESKTOP.bat')) {
     $batchPath = Join-Path $Root (Join-Path 'scripts\release' $batchFile)
     if (Test-Path -LiteralPath $batchPath -PathType Leaf) { Copy-Item -LiteralPath $batchPath -Destination $stage -Force }
 }
+# UGEE_COPY_INSTALLERS_TO_RELEASE_ROOT_V2
 foreach ($file in @('Install-UGEE.ps1', 'Install-UGEE-Desktop.ps1', 'Update-UGEE.ps1', 'Uninstall-UGEE.ps1')) {
-    Copy-Item -LiteralPath (Join-Path $Root $file) -Destination $stage -Force
+    $installerSource = Join-Path (Join-Path $Root 'scripts') $file
+    if (-not (Test-Path -LiteralPath $installerSource -PathType Leaf)) {
+        throw "Script de instalação não encontrado em scripts/: $file"
+    }
+    Copy-Item -LiteralPath $installerSource -Destination $stage -Force
 }
-
 $desktopIncluded = $false
 $desktopInstallers = @()
 if ($BuildDesktop) {

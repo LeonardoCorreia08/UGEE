@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$SourceRoot = $PSScriptRoot,
     [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'UGEE\Runtime'),
     [switch]$Force,
@@ -7,7 +7,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'scripts\Release.Common.ps1')
+# UGEE_COMMON_RESOLVER_V2
+$commonScript = Join-Path $PSScriptRoot 'Release.Common.ps1'
+if (-not (Test-Path -LiteralPath $commonScript -PathType Leaf)) {
+    $commonScript = Join-Path $PSScriptRoot 'scripts\Release.Common.ps1'
+}
+if (-not (Test-Path -LiteralPath $commonScript -PathType Leaf)) {
+    throw 'Release.Common.ps1 não foi encontrado ao lado do instalador nem em scripts/.'
+}
+. $commonScript
 
 if ($env:OS -ne 'Windows_NT') { throw 'O instalador PowerShell desta distribuição é destinado ao Windows.' }
 $SourceRoot = [IO.Path]::GetFullPath($SourceRoot)
