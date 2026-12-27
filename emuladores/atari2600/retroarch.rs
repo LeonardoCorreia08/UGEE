@@ -189,9 +189,15 @@ fn find_retroarch_executable(installation_root: Option<&Path>) -> Option<PathBuf
     let mut candidates = Vec::new();
     if let Some(root) = installation_root {
         candidates.extend([
-            root.join("emuladores").join("RetroArch").join("retroarch.exe"),
-            root.join("emuladores").join("RetroArch-Win64").join("retroarch.exe"),
-            root.join("emuladores").join("retroarch").join("retroarch.exe"),
+            root.join("emuladores")
+                .join("RetroArch")
+                .join("retroarch.exe"),
+            root.join("emuladores")
+                .join("RetroArch-Win64")
+                .join("retroarch.exe"),
+            root.join("emuladores")
+                .join("retroarch")
+                .join("retroarch.exe"),
             root.join("RetroArch").join("retroarch.exe"),
             root.join("RetroArch-Win64").join("retroarch.exe"),
         ]);
@@ -264,9 +270,18 @@ fn find_stella_core(
     }
     if let Some(root) = installation_root {
         candidates.extend([
-            root.join("emuladores").join("RetroArch").join("cores").join(filename),
-            root.join("emuladores").join("RetroArch-Win64").join("cores").join(filename),
-            root.join("emuladores").join("retroarch").join("cores").join(filename),
+            root.join("emuladores")
+                .join("RetroArch")
+                .join("cores")
+                .join(filename),
+            root.join("emuladores")
+                .join("RetroArch-Win64")
+                .join("cores")
+                .join(filename),
+            root.join("emuladores")
+                .join("retroarch")
+                .join("cores")
+                .join(filename),
             root.join("RetroArch").join("cores").join(filename),
             root.join("RetroArch-Win64").join("cores").join(filename),
             root.join("cores").join(filename),
