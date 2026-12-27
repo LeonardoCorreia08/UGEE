@@ -297,6 +297,198 @@ fn build_runtime_bindings(
     bindings
 }
 
+
+/// Resolve o fallback externo do Atari 2600 sem alterar o fluxo dos demais sistemas.
+///
+/// A configuração GPBOX continua tendo prioridade. O fallback só é usado quando
+/// o executável configurado não pode ser localizado e a seleção é Libretro + Stella.
+fn resolve_atari_launch(
+    mut prepared: PreparedLaunch,
+    root: Option<&Path>,
+) -> Result<PreparedLaunch, String> {
+    if !is_atari_stella_launch(&prepared) || executable_is_available(&prepared.program) {
+        return Ok(prepared);
+    }
+
+    let core_id = prepared
+        .core_id
+        .as_deref()
+        .expect("a seleção Stella deve conter um núcleo");
+    let retroarch = find_retroarch_executable(root).ok_or_else(|| {
+        format!(
+            "Atari 2600: o executável configurado ({}) não foi encontrado e o RetroArch não foi localizado. Instale o RetroArch ou defina UGEE_RETROARCH_EXE com o caminho completo de retroarch.exe.",
+            prepared.program
+        )
+    })?;
+    let core = find_stella_core(&retroarch, root, core_id).ok_or_else(|| {
+        let expected = stella_core_filename(core_id).unwrap_or("stella_libretro.dll");
+        format!(
+            "Atari 2600: RetroArch localizado em {}, mas o núcleo {} não foi encontrado. Instale {} na pasta cores do RetroArch ou defina UGEE_STELLA_CORE com o caminho completo do arquivo.",
+            retroarch.display(),
+            core_id,
+            expected
+        )
+    })?;
+
+    // Mantém a ROM como um argumento único; não passa por shell.
+    prepared.program = retroarch.to_string_lossy().into_owned();
+    prepared.args = vec![
+        "-L".to_owned(),
+        core.to_string_lossy().into_owned(),
+        prepared.game_path.clone(),
+    ];
+    Ok(prepared)
+}
+
+fn is_atari_stella_launch(prepared: &PreparedLaunch) -> bool {
+    let platform = prepared
+        .platform_id
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric())
+        .map(|ch| ch.to_ascii_lowercase())
+        .collect::<String>();
+    let emulator = prepared.emulator_id.trim();
+    let core = prepared.core_id.as_deref().unwrap_or_default().trim();
+
+    platform == "atari2600"
+        && emulator.eq_ignore_ascii_case("libretro")
+        && (core.eq_ignore_ascii_case("stella") || core.eq_ignore_ascii_case("stella2014"))
+}
+
+fn stella_core_filename(core_id: &str) -> Option<&'static str> {
+    if core_id.eq_ignore_ascii_case("stella") {
+        Some("stella_libretro.dll")
+    } else if core_id.eq_ignore_ascii_case("stella2014") {
+        Some("stella2014_libretro.dll")
+    } else {
+        None
+    }
+}
+
+fn executable_is_available(program: &str) -> bool {
+    let path = Path::new(program);
+    if path.is_file() {
+        return true;
+    }
+
+    if path.is_absolute() || path.components().count() > 1 {
+        return executable_candidates(path).iter().any(|candidate| candidate.is_file());
+    }
+
+    find_program_on_path(program).is_some()
+}
+
+fn executable_candidates(path: &Path) -> Vec<PathBuf> {
+    let mut candidates = vec![path.to_path_buf()];
+    if path.extension().is_none() {
+        let extensions = env::var("PATHEXT")
+            .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
+        for extension in extensions.split(';').map(str::trim).filter(|value| !value.is_empty()) {
+            candidates.push(PathBuf::from(format!(
+                "{}{}",
+                path.to_string_lossy(),
+                extension
+            )));
+        }
+    }
+    candidates
+}
+
+fn find_program_on_path(program: &str) -> Option<PathBuf> {
+    let path_value = env::var_os("PATH")?;
+    for directory in env::split_paths(&path_value) {
+        for candidate in executable_candidates(&directory.join(program)) {
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn find_retroarch_executable(root: Option<&Path>) -> Option<PathBuf> {
+    if let Some(configured) = env::var_os("UGEE_RETROARCH_EXE") {
+        let path = PathBuf::from(configured);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+
+    if let Some(path) = find_program_on_path("retroarch.exe")
+        .or_else(|| find_program_on_path("retroarch"))
+    {
+        return Some(path);
+    }
+
+    let mut candidates = Vec::new();
+    if let Some(root) = root {
+        candidates.extend([
+            root.join("emulators/RetroArch/retroarch.exe"),
+            root.join("emulators/RetroArch-Win64/retroarch.exe"),
+            root.join("emulators/retroarch/retroarch.exe"),
+            root.join("RetroArch/retroarch.exe"),
+            root.join("RetroArch-Win64/retroarch.exe"),
+        ]);
+    }
+
+    for variable in ["ProgramFiles", "ProgramFiles(x86)"] {
+        if let Some(directory) = env::var_os(variable) {
+            let base = PathBuf::from(directory);
+            candidates.push(base.join("RetroArch/retroarch.exe"));
+            candidates.push(base.join("RetroArch-Win64/retroarch.exe"));
+        }
+    }
+
+    if let Some(local_app_data) = env::var_os("LOCALAPPDATA") {
+        candidates.push(
+            PathBuf::from(local_app_data).join("Programs/RetroArch/retroarch.exe"),
+        );
+    }
+    if let Some(app_data) = env::var_os("APPDATA") {
+        candidates.push(PathBuf::from(app_data).join("RetroArch/retroarch.exe"));
+    }
+
+    candidates.into_iter().find(|candidate| candidate.is_file())
+}
+
+fn find_stella_core(
+    retroarch: &Path,
+    root: Option<&Path>,
+    core_id: &str,
+) -> Option<PathBuf> {
+    let filename = stella_core_filename(core_id)?;
+
+    if let Some(configured) = env::var_os("UGEE_STELLA_CORE") {
+        let path = PathBuf::from(configured);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+
+    let mut directories = Vec::new();
+    if let Some(directory) = retroarch.parent() {
+        directories.push(directory.join("cores"));
+    }
+    if let Some(directory) = env::var_os("UGEE_RETROARCH_CORES_DIR") {
+        directories.push(PathBuf::from(directory));
+    }
+    if let Some(root) = root {
+        directories.extend([
+            root.join("emulators/RetroArch/cores"),
+            root.join("emulators/RetroArch-Win64/cores"),
+            root.join("emulators/retroarch/cores"),
+            root.join("RetroArch/cores"),
+            root.join("RetroArch-Win64/cores"),
+            root.join("cores"),
+        ]);
+    }
+
+    directories
+        .into_iter()
+        .map(|directory| directory.join(filename))
+        .find(|candidate| candidate.is_file())
+}
+
 fn read_saved_root(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
     let file = app_settings_file(app)?;
     if !file.is_file() {
@@ -994,8 +1186,10 @@ fn prepare_game_execution(
         .plan_launch(&catalog, &platform_key, entry_index, &selection)
         .map_err(|error| error.to_string())?;
     let bindings = build_runtime_bindings(&app, root.as_deref(), runtime_bindings);
-    core.prepare_launch(&plan, &bindings)
-        .map_err(|error| format!("Não foi possível preparar os argumentos: {error}"))
+    let prepared = core
+        .prepare_launch(&plan, &bindings)
+        .map_err(|error| format!("Não foi possível preparar os argumentos: {error}"))?;
+    resolve_atari_launch(prepared, root.as_deref())
 }
 
 #[tauri::command]
@@ -1060,6 +1254,7 @@ fn start_game_session(
     let prepared = core
         .prepare_launch(&plan, &bindings)
         .map_err(|error| format!("Não foi possível preparar a execução: {error}"))?;
+    let prepared = resolve_atari_launch(prepared, root.as_deref())?;
 
     if prepared.program.trim().is_empty() {
         return Err("O executável do emulador está vazio.".to_owned());
@@ -1265,4 +1460,101 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível iniciar o aplicativo UGEE");
+}
+
+
+#[cfg(test)]
+mod atari_launch_fallback_tests {
+    use super::*;
+
+    fn temp_root(label: &str) -> PathBuf {
+        let path = env::temp_dir().join(format!(
+            "ugee-atari-{label}-{}",
+            current_unix_ms()
+        ));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).expect("criar diretório temporário");
+        path
+    }
+
+    fn prepared(platform_id: &str, program: String) -> PreparedLaunch {
+        PreparedLaunch {
+            platform_id: platform_id.to_owned(),
+            game_path: r"D:\UGEE\roms\atari2600\Enduro.a26".to_owned(),
+            emulator_id: "libretro".to_owned(),
+            core_id: Some("stella".to_owned()),
+            program,
+            args: vec!["argumento-configurado".to_owned()],
+        }
+    }
+
+    #[test]
+    fn uses_retroarch_and_stella_when_configured_executable_is_missing() {
+        let root = temp_root("fallback");
+        let retroarch_dir = root.join("emulators/RetroArch-Win64");
+        let cores_dir = retroarch_dir.join("cores");
+        fs::create_dir_all(&cores_dir).expect("criar pasta cores");
+
+        let retroarch = retroarch_dir.join("retroarch.exe");
+        let stella = cores_dir.join("stella_libretro.dll");
+        fs::write(&retroarch, b"test executable").expect("criar executável fictício");
+        fs::write(&stella, b"test core").expect("criar núcleo fictício");
+
+        let input = prepared(
+            "atari2600",
+            root.join("missing/emulatorLauncher.exe")
+                .to_string_lossy()
+                .into_owned(),
+        );
+        let resolved = resolve_atari_launch(input, Some(&root)).expect("fallback Atari");
+
+        assert_eq!(PathBuf::from(&resolved.program), retroarch);
+        assert_eq!(
+            resolved.args,
+            vec![
+                "-L".to_owned(),
+                stella.to_string_lossy().into_owned(),
+                r"D:\UGEE\roms\atari2600\Enduro.a26".to_owned(),
+            ]
+        );
+
+        fs::remove_dir_all(root).expect("remover diretório temporário");
+    }
+
+    #[test]
+    fn does_not_replace_a_valid_configured_emulator() {
+        let root = temp_root("configured");
+        let configured = root.join("configured-emulator.exe");
+        fs::write(&configured, b"test executable").expect("criar executável fictício");
+
+        let mut input = prepared("atari2600", configured.to_string_lossy().into_owned());
+        input.args = vec!["-L".to_owned(), "custom-core.dll".to_owned()];
+
+        let resolved = resolve_atari_launch(input.clone(), Some(&root)).expect("manter configuração");
+        assert_eq!(resolved, input);
+
+        fs::remove_dir_all(root).expect("remover diretório temporário");
+    }
+
+    #[test]
+    fn does_not_change_launches_for_other_platforms() {
+        let root = temp_root("other-platform");
+        let input = prepared("psx", root.join("missing/retroarch.exe").to_string_lossy().into_owned());
+
+        let resolved = resolve_atari_launch(input.clone(), Some(&root))
+            .expect("não aplicar fallback a outra plataforma");
+        assert_eq!(resolved, input);
+
+        fs::remove_dir_all(root).expect("remover diretório temporário");
+    }
+
+    #[test]
+    fn maps_each_supported_stella_core_to_its_libretro_dll() {
+        assert_eq!(stella_core_filename("stella"), Some("stella_libretro.dll"));
+        assert_eq!(
+            stella_core_filename("stella2014"),
+            Some("stella2014_libretro.dll")
+        );
+        assert_eq!(stella_core_filename("unknown"), None);
+    }
 }
