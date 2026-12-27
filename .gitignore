@@ -53,9 +53,10 @@ settings.normalized.json
 !/roms/atari2600/.gitkeep
 /RetroArch/
 /teste/
+
 # Midias e videos pesados de temas
 desktop/public/themes/**/videos/
-*.mp4
+*.mp4 *.mp3
 
 # Testes centralizados e caches gerados do Python
 **/__pycache__/
