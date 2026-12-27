@@ -468,12 +468,8 @@ mod tests {
 
     fn open_fixture_core() -> UgeeCore {
         let crates = fixture_root();
-        let platforms_file = crates
-            .join("ugee-platforms")
-            .join("es_systems.cfg");
-        let settings_file = crates
-            .join("ugee-config")
-            .join("es_settings.sanitized.cfg");
+        let platforms_file = crates.join("ugee-platforms").join("es_systems.cfg");
+        let settings_file = crates.join("ugee-config").join("es_settings.sanitized.cfg");
 
         UgeeCore::open(CorePaths::new(platforms_file, settings_file)).unwrap()
     }
@@ -553,9 +549,7 @@ mod tests {
         let existing = core
             .load_game_catalog(
                 &key,
-                crates
-                    .join("ugee-library")
-                    .join("gamelist.sample.xml"),
+                crates.join("ugee-library").join("gamelist.sample.xml"),
             )
             .unwrap();
 
@@ -628,9 +622,7 @@ mod tests {
         let existing = core
             .load_game_catalog(
                 &key,
-                crates
-                    .join("ugee-library")
-                    .join("gamelist.sample.xml"),
+                crates.join("ugee-library").join("gamelist.sample.xml"),
             )
             .unwrap();
         let scanned = GameCatalog::new("saturn", existing.games().cloned().collect());
@@ -755,12 +747,8 @@ mod tests {
         let paths = {
             let crates = fixture_root();
             CorePaths::new(
-                crates
-                    .join("ugee-platforms")
-                    .join("es_systems.cfg"),
-                crates
-                    .join("ugee-config")
-                    .join("es_settings.sanitized.cfg"),
+                crates.join("ugee-platforms").join("es_systems.cfg"),
+                crates.join("ugee-config").join("es_settings.sanitized.cfg"),
             )
         };
 
@@ -789,12 +777,8 @@ mod tests {
     #[test]
     fn core_facade_queries_catalog_with_favorite_state() {
         let crates = fixture_root();
-        let systems_file = crates
-            .join("ugee-platforms")
-            .join("es_systems.cfg");
-        let settings_file = crates
-            .join("ugee-config")
-            .join("es_settings.sanitized.cfg");
+        let systems_file = crates.join("ugee-platforms").join("es_systems.cfg");
+        let settings_file = crates.join("ugee-config").join("es_settings.sanitized.cfg");
         let state_file =
             env::temp_dir().join(format!("ugee-core-query-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&state_file);
@@ -807,9 +791,7 @@ mod tests {
         let games = core
             .load_game_catalog(
                 &key,
-                crates
-                    .join("ugee-library")
-                    .join("gamelist.sample.xml"),
+                crates.join("ugee-library").join("gamelist.sample.xml"),
             )
             .unwrap();
 
@@ -844,9 +826,7 @@ mod tests {
         let games = core
             .load_game_catalog(
                 &key,
-                crates
-                    .join("ugee-library")
-                    .join("gamelist.sample.xml"),
+                crates.join("ugee-library").join("gamelist.sample.xml"),
             )
             .unwrap();
         let index = crate::GameLibraryIndex::build(&games);

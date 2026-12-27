@@ -234,7 +234,8 @@ mod tests {
     use super::*;
     use ugee_platforms::parse_platforms_from_file;
 
-    const SETTINGS: &str = include_str!("../../../teste/fixtures/ugee-config/es_settings.sanitized.cfg");
+    const SETTINGS: &str =
+        include_str!("../../../teste/fixtures/ugee-config/es_settings.sanitized.cfg");
 
     fn platform_catalog() -> PlatformCatalog {
         parse_platforms_from_file(concat!(

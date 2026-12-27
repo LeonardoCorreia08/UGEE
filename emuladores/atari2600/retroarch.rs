@@ -4,7 +4,10 @@
 //! uma chamada direta ao RetroArch, sem shell, preservando a ROM como um único
 //! argumento para suportar caminhos com espaços.
 
-use std::{env, path::{Path, PathBuf}};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 use ugee_core::PreparedLaunch;
 
 /// Resolve o executável e os argumentos do Atari 2600.
@@ -88,7 +91,10 @@ fn apply_atari_runtime_options(args: &mut Vec<String>, config: &Path) {
     }
     let append_config = format!("--appendconfig={}", config.to_string_lossy());
     if !args.iter().any(|arg| arg.starts_with("--appendconfig")) {
-        let insert_at = if args.first().is_some_and(|arg| arg == "-f" || arg == "--fullscreen") {
+        let insert_at = if args
+            .first()
+            .is_some_and(|arg| arg == "-f" || arg == "--fullscreen")
+        {
             1
         } else {
             0
@@ -109,8 +115,7 @@ fn is_atari_stella_launch(prepared: &PreparedLaunch) -> bool {
 
     platform_id == "atari2600"
         && emulator_id.eq_ignore_ascii_case("libretro")
-        && (core_id.eq_ignore_ascii_case("stella")
-            || core_id.eq_ignore_ascii_case("stella2014"))
+        && (core_id.eq_ignore_ascii_case("stella") || core_id.eq_ignore_ascii_case("stella2014"))
 }
 
 fn stella_core_filename(core_id: &str) -> Option<&'static str> {
@@ -141,8 +146,7 @@ fn executable_is_available(program: &str) -> bool {
 fn executable_candidates(path: &Path) -> Vec<PathBuf> {
     let mut candidates = vec![path.to_path_buf()];
     if path.extension().is_none() {
-        let extensions = env::var("PATHEXT")
-            .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
+        let extensions = env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
         for extension in extensions
             .split(';')
             .map(str::trim)
@@ -193,8 +197,8 @@ fn find_retroarch_executable(installation_root: Option<&Path>) -> Option<PathBuf
         return Some(path.clone());
     }
 
-    if let Some(path) = find_program_on_path("retroarch.exe")
-        .or_else(|| find_program_on_path("retroarch"))
+    if let Some(path) =
+        find_program_on_path("retroarch.exe").or_else(|| find_program_on_path("retroarch"))
     {
         return Some(path);
     }
@@ -262,7 +266,10 @@ fn find_stella_core(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, time::{SystemTime, UNIX_EPOCH}};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     fn temporary_root(label: &str) -> PathBuf {
         let unique = SystemTime::now()
@@ -300,12 +307,17 @@ mod tests {
         let config = atari_dir.join("retroarch-atari2600.cfg");
         fs::write(&retroarch, b"fake executable").expect("criar executável de teste");
         fs::write(&stella, b"fake core").expect("criar core de teste");
-        fs::write(&config, "video_fullscreen = \"true\"\naudio_enable = \"true\"\n")
-            .expect("criar perfil de vídeo/áudio");
+        fs::write(
+            &config,
+            "video_fullscreen = \"true\"\naudio_enable = \"true\"\n",
+        )
+        .expect("criar perfil de vídeo/áudio");
 
         let input = prepared(
             "atari2600",
-            root.join("emulador-ausente.exe").to_string_lossy().into_owned(),
+            root.join("emulador-ausente.exe")
+                .to_string_lossy()
+                .into_owned(),
         );
         let resolved = resolve_launch(input, Some(&root)).expect("resolver fallback");
 
@@ -334,8 +346,11 @@ mod tests {
         let retroarch = retroarch_dir.join("retroarch.exe");
         let config = atari_dir.join("retroarch-atari2600.cfg");
         fs::write(&retroarch, b"fake executable").expect("criar RetroArch de teste");
-        fs::write(&config, "video_fullscreen = \"true\"\naudio_enable = \"true\"\n")
-            .expect("criar perfil");
+        fs::write(
+            &config,
+            "video_fullscreen = \"true\"\naudio_enable = \"true\"\n",
+        )
+        .expect("criar perfil");
 
         let mut input = prepared("atari2600", retroarch.to_string_lossy().into_owned());
         input.args = vec![
@@ -378,7 +393,9 @@ mod tests {
         let root = temporary_root("other-platform");
         let input = prepared(
             "psx",
-            root.join("emulador-ausente.exe").to_string_lossy().into_owned(),
+            root.join("emulador-ausente.exe")
+                .to_string_lossy()
+                .into_owned(),
         );
 
         let resolved = resolve_launch(input.clone(), Some(&root))
