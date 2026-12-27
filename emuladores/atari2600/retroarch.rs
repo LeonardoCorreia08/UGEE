@@ -76,7 +76,11 @@ fn is_retroarch_executable(program: &str) -> bool {
 
 fn find_atari_runtime_config(installation_root: Option<&Path>) -> Result<PathBuf, String> {
     let path = installation_root
-        .map(|root| root.join("emuladores/atari2600/retroarch-atari2600.cfg"))
+        .map(|root| {
+            root.join("emuladores")
+                .join("atari2600")
+                .join("retroarch-atari2600.cfg")
+        })
         .filter(|candidate| candidate.is_file())
         .ok_or_else(|| {
             "Atari 2600: perfil de vídeo/áudio não encontrado em emuladores\\atari2600\\retroarch-atari2600.cfg. Extraia o pacote de configuração atualizado do UGEE.".to_owned()
