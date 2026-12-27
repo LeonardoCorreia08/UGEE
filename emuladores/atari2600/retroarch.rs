@@ -189,11 +189,11 @@ fn find_retroarch_executable(installation_root: Option<&Path>) -> Option<PathBuf
     let mut candidates = Vec::new();
     if let Some(root) = installation_root {
         candidates.extend([
-            root.join("emuladores/RetroArch/retroarch.exe"),
-            root.join("emuladores/RetroArch-Win64/retroarch.exe"),
-            root.join("emuladores/retroarch/retroarch.exe"),
-            root.join("RetroArch/retroarch.exe"),
-            root.join("RetroArch-Win64/retroarch.exe"),
+            root.join("emuladores").join("RetroArch").join("retroarch.exe"),
+            root.join("emuladores").join("RetroArch-Win64").join("retroarch.exe"),
+            root.join("emuladores").join("retroarch").join("retroarch.exe"),
+            root.join("RetroArch").join("retroarch.exe"),
+            root.join("RetroArch-Win64").join("retroarch.exe"),
         ]);
     }
 
@@ -210,16 +210,25 @@ fn find_retroarch_executable(installation_root: Option<&Path>) -> Option<PathBuf
     for variable in ["ProgramFiles", "ProgramFiles(x86)"] {
         if let Some(directory) = env::var_os(variable) {
             let base = PathBuf::from(directory);
-            candidates.push(base.join("RetroArch/retroarch.exe"));
-            candidates.push(base.join("RetroArch-Win64/retroarch.exe"));
+            candidates.push(base.join("RetroArch").join("retroarch.exe"));
+            candidates.push(base.join("RetroArch-Win64").join("retroarch.exe"));
         }
     }
 
     if let Some(local_app_data) = env::var_os("LOCALAPPDATA") {
-        candidates.push(PathBuf::from(local_app_data).join("Programs/RetroArch/retroarch.exe"));
+        candidates.push(
+            PathBuf::from(local_app_data)
+                .join("Programs")
+                .join("RetroArch")
+                .join("retroarch.exe"),
+        );
     }
     if let Some(app_data) = env::var_os("APPDATA") {
-        candidates.push(PathBuf::from(app_data).join("RetroArch/retroarch.exe"));
+        candidates.push(
+            PathBuf::from(app_data)
+                .join("RetroArch")
+                .join("retroarch.exe"),
+        );
     }
 
     candidates.into_iter().find(|candidate| candidate.is_file())
@@ -244,7 +253,7 @@ fn find_stella_core(
     // Estrutura padrão do UGEE: cada plataforma mantém seu próprio núcleo.
     // A cópia local da plataforma tem prioridade sobre cores globais do RetroArch.
     if let Some(root) = installation_root {
-        candidates.push(root.join("emuladores/atari2600").join(filename));
+        candidates.push(root.join("emuladores").join("atari2600").join(filename));
     }
 
     if let Some(configured_directory) = env::var_os("UGEE_RETROARCH_CORES_DIR") {
@@ -255,11 +264,11 @@ fn find_stella_core(
     }
     if let Some(root) = installation_root {
         candidates.extend([
-            root.join("emuladores/RetroArch/cores").join(filename),
-            root.join("emuladores/RetroArch-Win64/cores").join(filename),
-            root.join("emuladores/retroarch/cores").join(filename),
-            root.join("RetroArch/cores").join(filename),
-            root.join("RetroArch-Win64/cores").join(filename),
+            root.join("emuladores").join("RetroArch").join("cores").join(filename),
+            root.join("emuladores").join("RetroArch-Win64").join("cores").join(filename),
+            root.join("emuladores").join("retroarch").join("cores").join(filename),
+            root.join("RetroArch").join("cores").join(filename),
+            root.join("RetroArch-Win64").join("cores").join(filename),
             root.join("cores").join(filename),
         ]);
     }
@@ -302,7 +311,7 @@ mod tests {
         // Reproduz a organização solicitada: RetroArch na raiz e Stella
         // dentro da pasta específica do Atari 2600.
         let retroarch_dir = root.join("RetroArch");
-        let atari_dir = root.join("emuladores/atari2600");
+        let atari_dir = root.join("emuladores").join("atari2600");
         fs::create_dir_all(&retroarch_dir).expect("criar pasta RetroArch na raiz");
         fs::create_dir_all(&atari_dir).expect("criar pasta específica Atari 2600");
 
@@ -344,7 +353,7 @@ mod tests {
     fn applies_fullscreen_and_audio_profile_to_configured_retroarch() {
         let root = temporary_root("configured-retroarch");
         let retroarch_dir = root.join("RetroArch");
-        let atari_dir = root.join("emuladores/atari2600");
+        let atari_dir = root.join("emuladores").join("atari2600");
         fs::create_dir_all(&retroarch_dir).expect("criar pasta RetroArch");
         fs::create_dir_all(&atari_dir).expect("criar pasta Atari");
         let retroarch = retroarch_dir.join("retroarch.exe");
