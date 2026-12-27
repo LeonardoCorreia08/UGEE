@@ -9,6 +9,7 @@
 </p>
 
 
+
 **UGEE (Universal Game Engine Environment)** é um projeto modular que reúne gerenciamento de bibliotecas de jogos, integração com plataformas e emuladores, análise de arquivos binários, infraestrutura de recompilação, processamento gráfico acelerado e recursos de inteligência artificial. O projeto combina um núcleo em Rust com uma aplicação desktop e componentes especializados em C/C++, Python/PyTorch e WGSL/wgpu.
 
 > **Estado do projeto:** desenvolvimento ativo — versão de desenvolvimento `0.1.0`. Os módulos têm níveis diferentes de maturidade e integração. A presença de uma plataforma no catálogo não significa, por si só, que ela já possua emulador nativo ou recompilação completa.

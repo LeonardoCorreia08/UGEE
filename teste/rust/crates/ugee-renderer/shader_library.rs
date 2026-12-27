@@ -17,6 +17,9 @@ fn shader_contem_filtros_e_efeitos_do_bloco() {
     assert!(source.contains("bloom"));
     assert!(source.contains("gamma"));
     assert!(source.contains("dithering") || source.contains("noise"));
+    assert!(source.contains("RGB mask") || source.contains("rgb_mask"));
+    assert!(source.contains("sharpness"));
+    assert!(source.contains("phosphor"));
 }
 
 #[test]

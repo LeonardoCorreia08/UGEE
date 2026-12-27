@@ -26,6 +26,10 @@ path = "../../teste/rust/crates/ugee-renderer/frame_and_effects.rs"
 name = "shader_library"
 path = "../../teste/rust/crates/ugee-renderer/shader_library.rs"
 
+[[test]]
+name = "visual_profiles"
+path = "../../teste/rust/crates/ugee-renderer/visual_profiles.rs"
+
 [[example]]
 name = "gpu_diagnostics"
 path = "../../teste/rust/examples/ugee-renderer/gpu_diagnostics.rs"
@@ -33,3 +37,7 @@ path = "../../teste/rust/examples/ugee-renderer/gpu_diagnostics.rs"
 [[example]]
 name = "render_smoke"
 path = "../../teste/rust/examples/ugee-renderer/render_smoke.rs"
+
+[[example]]
+name = "visual_profiles_smoke"
+path = "../../teste/rust/examples/ugee-renderer/visual_profiles_smoke.rs"

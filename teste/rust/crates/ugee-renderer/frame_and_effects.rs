@@ -30,6 +30,10 @@ fn efeitos_sao_limitados_a_intervalos_seguros() {
         saturation: 5.0,
         bloom_threshold: 2.0,
         dithering_intensity: 1.0,
+        contrast: 9.0,
+        sharpness: -1.0,
+        rgb_mask_intensity: 2.0,
+        phosphor_intensity: f32::NAN,
     }
     .sanitized();
     assert_eq!(clean.scanline_intensity, 1.0);
@@ -40,6 +44,10 @@ fn efeitos_sao_limitados_a_intervalos_seguros() {
     assert_eq!(clean.saturation, 2.0);
     assert_eq!(clean.bloom_threshold, 1.0);
     assert_eq!(clean.dithering_intensity, 0.1);
+    assert_eq!(clean.contrast, 2.0);
+    assert_eq!(clean.sharpness, 0.0);
+    assert_eq!(clean.rgb_mask_intensity, 1.0);
+    assert_eq!(clean.phosphor_intensity, 0.0);
 }
 
 #[test]

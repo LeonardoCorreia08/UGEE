@@ -6,10 +6,12 @@
 mod error;
 mod protocol;
 mod runtime;
+mod visual_profiles;
 
 pub use error::AiError;
 pub use protocol::{AiRequest, FrameOperation};
 pub use runtime::{AiFrameJob, AiJob, AiRuntime, AiRuntimeConfig};
+pub use visual_profiles::AiVisualProfileResult;
 
 pub const UGEE_AI_BLOCK: &str = "6";
 pub const UGEE_AI_VERSION: &str = env!("CARGO_PKG_VERSION");

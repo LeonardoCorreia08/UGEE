@@ -1,0 +1,21 @@
+# UGEE - Perfil Aprimorado Atari 2600
+# Correcao moderada + escalonamento sharp-bilinear.
+# Este preset nao substitui sprites nem altera a ROM; e um filtro de apresentacao.
+shaders = 2
+
+shader0 = "../misc/shaders/simple_color_controls.slang"
+filter_linear0 = false
+scale_type0 = source
+scale0 = 1.0
+
+shader1 = "../pixel-art-scaling/shaders/sharp-bilinear-simple.slang"
+filter_linear1 = true
+scale_type1 = viewport
+scale1 = 1.0
+
+parameters = "sc_cs;sc_brightness;sc_contrast;sc_sat;sc_black"
+sc_cs = 0.0
+sc_brightness = 1.00
+sc_contrast = 1.04
+sc_sat = 1.03
+sc_black = 0.0

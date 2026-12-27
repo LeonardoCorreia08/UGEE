@@ -1,6 +1,6 @@
 use crate::{
     FrameImage, GpuRenderTarget, GpuTexture, PixelViewport, PostProcessSettings, QuadGeometry,
-    RendererError, ScaleMode, TextureFilter, calculate_viewport,
+    RendererError, ScaleMode, TextureFilter, VisualProfile, calculate_viewport,
     pipeline::{EffectsUniform, PipelineResources},
     wgpu,
 };
@@ -72,6 +72,29 @@ impl GpuCompositor {
         filter: TextureFilter,
     ) -> Result<GpuTexture, RendererError> {
         GpuTexture::from_frame(device, queue, frame, filter)
+    }
+
+    /// Renderiza um frame aplicando os valores oficiais de um perfil do UGEE.
+    /// A super-resolução neural, quando indicada pelo perfil, deve ser aplicada
+    /// previamente pelo Bloco 6, fora do thread de renderização.
+    pub fn render_frame_to_target_with_profile(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: &GpuRenderTarget,
+        frame: &FrameImage,
+        profile: VisualProfile,
+    ) -> Result<PixelViewport, RendererError> {
+        let preset = profile.preset();
+        self.render_frame_to_target(
+            device,
+            queue,
+            target,
+            frame,
+            preset.texture_filter,
+            preset.post_process,
+            preset.scale_mode,
+        )
     }
 
     /// Compõe uma textura em uma view externa (por exemplo, uma SurfaceTexture).
@@ -173,13 +196,7 @@ impl GpuCompositor {
         queue.write_buffer(
             &self.resources.uniform_buffer,
             0,
-            bytemuck::bytes_of(&effects_uniform(
-                effects,
-                target_width,
-                target_height,
-                source.width(),
-                source.height(),
-            )),
+            bytemuck::bytes_of(&effects_uniform(effects, target_width, target_height)),
         );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("UGEE Frame Bind Group"),
@@ -268,13 +285,7 @@ impl GpuCompositor {
     }
 }
 
-fn effects_uniform(
-    settings: PostProcessSettings,
-    width: u32,
-    height: u32,
-    source_width: u32,
-    source_height: u32,
-) -> EffectsUniform {
+fn effects_uniform(settings: PostProcessSettings, width: u32, height: u32) -> EffectsUniform {
     let e = settings.sanitized();
     EffectsUniform {
         primary: [
@@ -289,11 +300,12 @@ fn effects_uniform(
             e.bloom_threshold,
             e.dithering_intensity,
         ],
-        output_size: [
-            width as f32,
-            height as f32,
-            source_width as f32,
-            source_height as f32,
+        output_size: [width as f32, height as f32, 0.0, 0.0],
+        extra: [
+            e.contrast,
+            e.sharpness,
+            e.rgb_mask_intensity,
+            e.phosphor_intensity,
         ],
     }
 }

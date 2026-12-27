@@ -14,6 +14,10 @@ ugee-renderer = { path = "../ugee-renderer" }
 name = "protocol"
 path = "../../teste/rust/crates/ugee-ai/protocol.rs"
 
+[[test]]
+name = "visual_profiles"
+path = "../../teste/rust/crates/ugee-ai/visual_profiles.rs"
+
 [[example]]
 name = "ai_diagnostics"
 path = "../../teste/rust/examples/ugee-ai/ai_diagnostics.rs"

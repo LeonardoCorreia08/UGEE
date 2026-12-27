@@ -1,6 +1,6 @@
 use crate::{
     CompositorConfig, FrameImage, GpuCompositor, GpuTexture, PostProcessSettings, RendererError,
-    ScaleMode, TextureFilter, wgpu,
+    ScaleMode, TextureFilter, VisualProfile, wgpu,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,5 +200,26 @@ impl<'window> SurfacePresenter<'window> {
         }
         let texture = compositor.upload_frame(device, queue, frame, filter)?;
         self.render_texture(compositor, device, queue, &texture, effects, scale_mode)
+    }
+
+    /// Renderiza um frame com um dos quatro perfis oficiais do UGEE.
+    pub fn render_frame_with_profile(
+        &self,
+        compositor: &GpuCompositor,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameImage,
+        profile: VisualProfile,
+    ) -> Result<(), RendererError> {
+        let preset = profile.preset();
+        self.render_frame(
+            compositor,
+            device,
+            queue,
+            frame,
+            preset.texture_filter,
+            preset.post_process,
+            preset.scale_mode,
+        )
     }
 }

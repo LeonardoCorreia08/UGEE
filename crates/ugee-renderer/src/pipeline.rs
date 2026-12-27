@@ -23,6 +23,8 @@ pub(crate) struct EffectsUniform {
     pub primary: [f32; 4],
     pub secondary: [f32; 4],
     pub output_size: [f32; 4],
+    /// contrast, sharpness, RGB mask intensity, phosphor intensity.
+    pub extra: [f32; 4],
 }
 
 impl PipelineResources {
