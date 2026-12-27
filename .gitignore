@@ -51,3 +51,7 @@ settings.normalized.json
 !/roms/atari2600/
 /roms/atari2600/*
 !/roms/atari2600/.gitkeep
+/RetroArch/
+# Midias e videos pesados de temas
+desktop/public/themes/**/videos/
+*.mp4
