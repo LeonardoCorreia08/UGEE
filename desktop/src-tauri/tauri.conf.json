@@ -19,7 +19,9 @@
         "minWidth": 1080,
         "minHeight": 720,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": true,
+        "decorations": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required"
       }
     ],
     "security": {
@@ -37,6 +39,11 @@
       "icons/icon.ico"
     ],
     "shortDescription": "Biblioteca e ambiente de execução de jogos multiplataforma",
-    "longDescription": "UGEE — Universal Game Engine Environment. Gerencie bibliotecas, plataformas, emuladores, sessões e recursos de jogos."
+    "longDescription": "UGEE — Universal Game Engine Environment. Gerencie bibliotecas, plataformas, emuladores, sessões e recursos de jogos.",
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine"
+      }
+    }
   }
 }
