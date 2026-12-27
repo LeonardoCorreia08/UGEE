@@ -77,7 +77,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PYTHONPATH = "${{ github.workspace }}\python"
-          python -m unittest discover -s python/tests -v
+          python -m unittest discover -s teste/python -v
       - name: Diagnose CPU/GPU selection
         shell: pwsh
         run: |

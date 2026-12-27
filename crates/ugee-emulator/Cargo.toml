@@ -7,3 +7,7 @@ edition.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ugee-domain = { path = "../ugee-domain" }
+
+[[test]]
+name = "profiles"
+path = "../../teste/rust/crates/ugee-emulator/profiles.rs"

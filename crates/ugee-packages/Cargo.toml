@@ -10,3 +10,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10.9"
 flate2 = "1.1"
+
+[[test]]
+name = "package_lifecycle"
+path = "../../teste/rust/crates/ugee-packages/package_lifecycle.rs"

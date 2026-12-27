@@ -234,12 +234,12 @@ mod tests {
     use super::*;
     use ugee_platforms::parse_platforms_from_file;
 
-    const SETTINGS: &str = include_str!("../tests/fixtures/es_settings.sanitized.cfg");
+    const SETTINGS: &str = include_str!("../../../teste/fixtures/ugee-config/es_settings.sanitized.cfg");
 
     fn platform_catalog() -> PlatformCatalog {
         parse_platforms_from_file(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../ugee-platforms/tests/fixtures/es_systems.cfg"
+            "/../../teste/fixtures/ugee-platforms/es_systems.cfg"
         ))
         .expect("fixture de sistemas válido")
     }

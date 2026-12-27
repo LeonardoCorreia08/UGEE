@@ -51,7 +51,7 @@ if ($BuildDesktop) {
 if (-not $SkipValidation) {
     $validationArgs = @{}
     if ($SkipPythonTests) { $validationArgs.SkipPython = $true }
-    & (Join-Path $Root 'validar_bloco8.ps1') @validationArgs
+    & (Join-Path $Root 'teste\validacao\blocos\validar_bloco8.ps1') @validationArgs
     if ($LASTEXITCODE -ne 0) { throw 'Validação do Bloco 8 falhou.' }
 }
 
@@ -68,7 +68,7 @@ New-Item -ItemType Directory -Path $stageBase -Force | Out-Null
 $stage = Join-Path $stageBase ("UGEE-$Version-staging")
 if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
-foreach ($directory in @('bin', 'config', 'python', 'docs', 'docs\release', 'scripts')) { New-Item -ItemType Directory -Path (Join-Path $stage $directory) -Force | Out-Null }
+foreach ($directory in @('bin', 'config', 'python', 'docs', 'docs\release', 'scripts', 'teste\validacao\blocos')) { New-Item -ItemType Directory -Path (Join-Path $stage $directory) -Force | Out-Null }
 
 $binaryNames = [System.Collections.Generic.List[string]]::new()
 $isWindows = [Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::Windows)
@@ -117,10 +117,10 @@ foreach ($file in @('BLOCO5_MOTOR_GRAFICO.md', 'BLOCO6_INTELIGENCIA_ARTIFICIAL.m
 }
 Copy-Item -Path (Join-Path $Root 'docs\release\*') -Destination (Join-Path $stage 'docs\release') -Recurse -Force
 Get-ChildItem -LiteralPath (Join-Path $Root 'scripts') -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $stage 'scripts') -Force }
-Copy-Item -LiteralPath (Join-Path $Root 'validar_bloco8.ps1') -Destination $stage -Force
+Copy-Item -LiteralPath (Join-Path $Root 'teste\validacao\blocos\validar_bloco8.ps1') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $Root 'README.md') -Destination $stage -Force
 foreach ($batchFile in @('UGEE_RELEASE.bat', 'UGEE_RELEASE_DESKTOP.bat')) {
-    $batchPath = Join-Path $Root $batchFile
+    $batchPath = Join-Path $Root (Join-Path 'scripts\release' $batchFile)
     if (Test-Path -LiteralPath $batchPath -PathType Leaf) { Copy-Item -LiteralPath $batchPath -Destination $stage -Force }
 }
 foreach ($file in @('Install-UGEE.ps1', 'Install-UGEE-Desktop.ps1', 'Update-UGEE.ps1', 'Uninstall-UGEE.ps1')) {
@@ -195,7 +195,7 @@ Get-ChildItem -LiteralPath $stage -File -Recurse | Where-Object { $_.Name -ne 'c
     $checksumLines.Add("$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $relative")
 }
 $checksumLines | Set-Content -LiteralPath (Join-Path $stage 'checksums.sha256') -Encoding ASCII
-& (Join-Path $Root 'scripts\test-install-lifecycle.ps1') -ReleaseRoot $stage
+& (Join-Path $Root 'teste\validacao\test-install-lifecycle.ps1') -ReleaseRoot $stage
 if ($LASTEXITCODE -ne 0) { throw 'Teste de instalação/remoção do pacote de release falhou.' }
 
 $architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
@@ -204,7 +204,7 @@ if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force 
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal
 $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -LiteralPath "$zipPath.sha256" -Value "$zipHash  $(Split-Path -Leaf $zipPath)" -Encoding ASCII
-& (Join-Path $Root 'scripts\verify-release.ps1') -ZipPath $zipPath -ExpectedSha256 $zipHash
+& (Join-Path $Root 'teste\validacao\verify-release.ps1') -ZipPath $zipPath -ExpectedSha256 $zipHash
 if ($LASTEXITCODE -ne 0) { throw 'Verificação do ZIP de release falhou.' }
 Write-Host "[UGEE] Release criado: $zipPath" -ForegroundColor Green
 Write-Host "[UGEE] SHA-256: $zipHash"

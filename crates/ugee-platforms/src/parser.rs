@@ -173,7 +173,7 @@ fn child_element<'a, 'input>(node: Node<'a, 'input>, field: &str) -> Option<Node
 mod tests {
     use super::*;
 
-    const GPBOX_SYSTEMS: &str = include_str!("../tests/fixtures/es_systems.cfg");
+    const GPBOX_SYSTEMS: &str = include_str!("../../../teste/fixtures/ugee-platforms/es_systems.cfg");
 
     #[test]
     fn imports_the_real_gpbox_platform_configuration() {

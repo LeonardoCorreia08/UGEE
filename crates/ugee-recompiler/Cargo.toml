@@ -10,3 +10,11 @@ ugee-binary = { path = "../ugee-binary" }
 sha2 = "0.10.9"
 chd = { version = "0.4", features = ["verify_block_crc"] }
 flate2 = "1.1"
+
+[[test]]
+name = "atari2600_pipeline"
+path = "../../teste/rust/crates/ugee-recompiler/atari2600_pipeline.rs"
+
+[[test]]
+name = "pipeline_synthetic"
+path = "../../teste/rust/crates/ugee-recompiler/pipeline_synthetic.rs"

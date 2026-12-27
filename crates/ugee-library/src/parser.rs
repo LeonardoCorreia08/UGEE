@@ -182,7 +182,7 @@ fn child_text(node: Node<'_, '_>, field: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    const FIXTURE: &str = include_str!("../tests/fixtures/gamelist.sample.xml");
+    const FIXTURE: &str = include_str!("../../../teste/fixtures/ugee-library/gamelist.sample.xml");
 
     #[test]
     fn imports_games_folders_metadata_and_media() {

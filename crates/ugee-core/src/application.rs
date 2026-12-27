@@ -463,23 +463,16 @@ mod tests {
     use ugee_runtime::RuntimeBindings;
 
     fn fixture_root() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("diretório crates")
-            .to_path_buf()
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../teste/fixtures")
     }
 
     fn open_fixture_core() -> UgeeCore {
         let crates = fixture_root();
         let platforms_file = crates
             .join("ugee-platforms")
-            .join("tests")
-            .join("fixtures")
             .join("es_systems.cfg");
         let settings_file = crates
             .join("ugee-config")
-            .join("tests")
-            .join("fixtures")
             .join("es_settings.sanitized.cfg");
 
         UgeeCore::open(CorePaths::new(platforms_file, settings_file)).unwrap()
@@ -512,8 +505,6 @@ mod tests {
         let core = open_fixture_core();
         let gamelist_file = fixture_root()
             .join("ugee-library")
-            .join("tests")
-            .join("fixtures")
             .join("gamelist.sample.xml");
 
         let games = core
@@ -564,8 +555,6 @@ mod tests {
                 &key,
                 crates
                     .join("ugee-library")
-                    .join("tests")
-                    .join("fixtures")
                     .join("gamelist.sample.xml"),
             )
             .unwrap();
@@ -641,8 +630,6 @@ mod tests {
                 &key,
                 crates
                     .join("ugee-library")
-                    .join("tests")
-                    .join("fixtures")
                     .join("gamelist.sample.xml"),
             )
             .unwrap();
@@ -727,8 +714,6 @@ mod tests {
         let core = open_fixture_core();
         let gamelist_file = fixture_root()
             .join("ugee-library")
-            .join("tests")
-            .join("fixtures")
             .join("gamelist.sample.xml");
         let key = saturn_key(&core);
         let games = core.load_game_catalog(&key, gamelist_file).unwrap();
@@ -772,13 +757,9 @@ mod tests {
             CorePaths::new(
                 crates
                     .join("ugee-platforms")
-                    .join("tests")
-                    .join("fixtures")
                     .join("es_systems.cfg"),
                 crates
                     .join("ugee-config")
-                    .join("tests")
-                    .join("fixtures")
                     .join("es_settings.sanitized.cfg"),
             )
         };
@@ -810,13 +791,9 @@ mod tests {
         let crates = fixture_root();
         let systems_file = crates
             .join("ugee-platforms")
-            .join("tests")
-            .join("fixtures")
             .join("es_systems.cfg");
         let settings_file = crates
             .join("ugee-config")
-            .join("tests")
-            .join("fixtures")
             .join("es_settings.sanitized.cfg");
         let state_file =
             env::temp_dir().join(format!("ugee-core-query-{}.json", std::process::id()));
@@ -832,8 +809,6 @@ mod tests {
                 &key,
                 crates
                     .join("ugee-library")
-                    .join("tests")
-                    .join("fixtures")
                     .join("gamelist.sample.xml"),
             )
             .unwrap();
@@ -871,8 +846,6 @@ mod tests {
                 &key,
                 crates
                     .join("ugee-library")
-                    .join("tests")
-                    .join("fixtures")
                     .join("gamelist.sample.xml"),
             )
             .unwrap();
@@ -901,8 +874,6 @@ mod tests {
                 "saturn::not-a-real-rom-directory",
                 fixture_root()
                     .join("ugee-library")
-                    .join("tests")
-                    .join("fixtures")
                     .join("gamelist.sample.xml"),
             )
             .unwrap_err();

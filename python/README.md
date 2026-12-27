@@ -77,5 +77,5 @@ Os checkpoints armazenam `state_dict`, estado do otimizador e metadados reproduz
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path .\python).Path
-python -m unittest discover -s .\python\tests -v
+python -m unittest discover -s .\teste\python -v
 ```

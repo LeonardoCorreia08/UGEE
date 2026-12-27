@@ -42,7 +42,7 @@ settings.normalized.json
 # Pastas locais de recursos e documentacao
 /assets/
 /docs/
-/userdata_bloco7_teste/
+
 /_inc/
 # ROMs: manter apenas arquivos de referencia e a estrutura Atari 2600
 /roms/*
@@ -55,3 +55,8 @@ settings.normalized.json
 # Midias e videos pesados de temas
 desktop/public/themes/**/videos/
 *.mp4
+
+# Testes centralizados e caches gerados do Python
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/

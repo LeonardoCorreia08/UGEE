@@ -9,3 +9,15 @@ description = "Ponte assíncrona entre o núcleo Rust do UGEE e os serviços Pyt
 serde.workspace = true
 serde_json.workspace = true
 ugee-renderer = { path = "../ugee-renderer" }
+
+[[test]]
+name = "protocol"
+path = "../../teste/rust/crates/ugee-ai/protocol.rs"
+
+[[example]]
+name = "ai_diagnostics"
+path = "../../teste/rust/examples/ugee-ai/ai_diagnostics.rs"
+
+[[example]]
+name = "ai_frame_smoke"
+path = "../../teste/rust/examples/ugee-ai/ai_frame_smoke.rs"

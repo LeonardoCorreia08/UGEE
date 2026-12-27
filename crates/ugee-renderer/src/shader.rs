@@ -19,7 +19,9 @@ impl ShaderLibrary {
 
     pub fn create_module(device: &wgpu::Device, kind: ShaderSourceKind) -> wgpu::ShaderModule {
         device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(match kind { ShaderSourceKind::FrameCompositor => "UGEE Frame Compositor WGSL" }),
+            label: Some(match kind {
+                ShaderSourceKind::FrameCompositor => "UGEE Frame Compositor WGSL",
+            }),
             source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(Self::source(kind))),
         })
     }

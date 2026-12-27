@@ -17,11 +17,11 @@ endif()
 add_library(ugee_ffi UNKNOWN IMPORTED)
 set_target_properties(ugee_ffi PROPERTIES IMPORTED_LOCATION "${UGEE_FFI_LIBRARY}")
 
-add_executable(ugee_c_abi_smoke tests/c_abi_smoke.c)
+add_executable(ugee_c_abi_smoke ../../teste/native/ffi/c_abi_smoke.c)
 target_include_directories(ugee_c_abi_smoke PRIVATE "${UGEE_FFI_INCLUDE_DIR}")
 target_link_libraries(ugee_c_abi_smoke PRIVATE ugee_ffi)
 
-add_executable(ugee_cpp_raii_smoke tests/cpp_raii_smoke.cpp)
+add_executable(ugee_cpp_raii_smoke ../../teste/native/ffi/cpp_raii_smoke.cpp)
 target_include_directories(ugee_cpp_raii_smoke PRIVATE "${UGEE_FFI_INCLUDE_DIR}")
 target_link_libraries(ugee_cpp_raii_smoke PRIVATE ugee_ffi)
 

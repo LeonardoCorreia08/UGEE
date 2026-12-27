@@ -13,3 +13,23 @@ bytemuck = { version = "1.23", features = ["derive"] }
 [dev-dependencies]
 pollster = "0.4.0"
 naga = { version = "31.0.1", features = ["wgsl-in"] }
+
+[[test]]
+name = "configuration"
+path = "../../teste/rust/crates/ugee-renderer/configuration.rs"
+
+[[test]]
+name = "frame_and_effects"
+path = "../../teste/rust/crates/ugee-renderer/frame_and_effects.rs"
+
+[[test]]
+name = "shader_library"
+path = "../../teste/rust/crates/ugee-renderer/shader_library.rs"
+
+[[example]]
+name = "gpu_diagnostics"
+path = "../../teste/rust/examples/ugee-renderer/gpu_diagnostics.rs"
+
+[[example]]
+name = "render_smoke"
+path = "../../teste/rust/examples/ugee-renderer/render_smoke.rs"

@@ -5,7 +5,7 @@ Workspace modular Rust com subsistemas de análise/recompilação, renderer wgpu
 ## Validar o projeto completo
 
 ```powershell
-.\validar_bloco8.ps1
+.\teste\validacao\blocos\validar_bloco8.ps1
 ```
 
 A validação verifica o workspace Rust, o frontend TypeScript/Vite, o backend Rust/Tauri e a suíte Python/PyTorch. Para uma instalação limpa das dependências npm, acrescente `-CleanDesktopDependencies`.
@@ -13,13 +13,13 @@ A validação verifica o workspace Rust, o frontend TypeScript/Vite, o backend R
 Para executar diagnósticos reais de GPU e renderização offscreen:
 
 ```powershell
-.\validar_bloco8.ps1 -RunHardwareSmoke
+.\teste\validacao\blocos\validar_bloco8.ps1 -RunHardwareSmoke
 ```
 
 Para compilar também os instaladores MSI e NSIS do desktop (requer WiX Toolset e NSIS no Windows):
 
 ```powershell
-.\validar_bloco8.ps1 -BuildDesktopBundle
+.\teste\validacao\blocos\validar_bloco8.ps1 -BuildDesktopBundle
 ```
 
 ## Gerar distribuição Windows com desktop

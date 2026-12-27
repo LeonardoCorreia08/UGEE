@@ -26,3 +26,7 @@ ugee-recompiler = { path = "../ugee-recompiler" }
 ugee-renderer = { path = "../ugee-renderer" }
 ugee-ai = { path = "../ugee-ai" }
 ugee-packages = { path = "../ugee-packages" }
+
+[[test]]
+name = "etapas_finais"
+path = "../../teste/rust/crates/ugee-core/etapas_finais.rs"
