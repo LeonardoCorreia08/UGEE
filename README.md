@@ -1,11 +1,17 @@
 # UGEE — Universal Game Engine Environment
 
 <p align="center">
-  <img src="assets/brand/ugee-banner.png" alt="Arte de identidade visual do UGEE — Universal Game Engine Environment" width="100%" />
+  <img src="assets/brand/ugee-banner.webp" alt="UGEE — Universal Game Engine Environment" width="100%" />
 </p>
 
 <p align="center">
   <strong>Um ambiente unificado para organizar, analisar, preparar e executar bibliotecas de jogos.</strong>
+</p>
+
+<p align="center">
+  <img src="assets/brand/ugee-app-icon.webp" alt="" width="112" />
+  <img src="assets/brand/ugee-symbol-on-dark.webp" alt="" width="112" />
+  <img src="assets/brand/ugee-brand-guide.webp" alt="" width="112" />
 </p>
 
 **UGEE (Universal Game Engine Environment)** é um projeto modular que reúne gerenciamento de bibliotecas de jogos, integração com plataformas e emuladores, análise de arquivos binários, infraestrutura de recompilação, processamento gráfico acelerado e recursos de inteligência artificial. O projeto combina um núcleo em Rust com uma aplicação desktop e componentes especializados em C/C++, Python/PyTorch e WGSL/wgpu.
@@ -13,17 +19,6 @@
 > **Estado do projeto:** desenvolvimento ativo — versão de desenvolvimento `0.1.0`. Os módulos têm níveis diferentes de maturidade e integração. A presença de uma plataforma no catálogo não significa, por si só, que ela já possua emulador nativo ou recompilação completa.
 
 ---
-
-## Identidade da marca
-
-- **Nome completo:** UGEE — Universal Game Engine Environment.
-- **Nome de uso:** UGEE.
-- **Categoria:** ambiente modular para gerenciamento, análise e execução de bibliotecas de jogos.
-- **Assinatura:** *Um ambiente. Diferentes plataformas. Uma biblioteca integrada.*
-- **Símbolo visual:** um núcleo geométrico em camadas, representando a engine modular, o processamento e a integração entre diferentes sistemas e dispositivos.
-- **Paleta visual de referência:** azul-noite `#071426`, ciano elétrico `#00D8F0`, violeta `#8B55E8` e prata `#C8D5E8`.
-
-A identidade visual usa referências a circuitos, hardware, controles, cartuchos e mídia de jogos para comunicar a união entre tecnologias clássicas e ferramentas modernas.
 
 ## O que o UGEE faz
 
