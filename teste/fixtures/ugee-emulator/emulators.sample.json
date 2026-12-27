@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "libretro",
+      "displayName": "RetroArch",
+      "commandTemplate": "\"%EMULATOR_HOME%\\retroarch.exe\" -L \"%CORE_PATH%\\mednafen_saturn_libretro.dll\" \"%ROM%\"",
+      "supportedPlatforms": ["saturn"],
+      "supportedCores": ["mednafen_saturn", "yabause"]
+    },
+    {
+      "id": "standalone",
+      "displayName": "Emulador independente",
+      "commandTemplate": "\"%EMULATOR_HOME%\\saturn.exe\" \"%ROM%\"",
+      "supportedPlatforms": ["saturn"],
+      "supportedCores": []
+    }
+  ]
+}

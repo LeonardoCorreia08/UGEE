@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "usb-gamepad-generic",
+      "displayName": "Controle USB genérico",
+      "platformIds": ["saturn"],
+      "deviceMatch": {
+        "nameContains": "USB Gamepad",
+        "vendorId": null,
+        "productId": null
+      },
+      "deadzonePercent": 18,
+      "bindings": [
+        { "control": "a", "source": { "kind": "button", "index": 0 } },
+        { "control": "b", "source": { "kind": "button", "index": 1 } },
+        { "control": "x", "source": { "kind": "button", "index": 2 } },
+        { "control": "y", "source": { "kind": "button", "index": 3 } },
+        { "control": "select", "source": { "kind": "button", "index": 6 } },
+        { "control": "start", "source": { "kind": "button", "index": 7 } },
+        { "control": "left", "source": { "kind": "axis", "index": 0, "direction": "negative" } },
+        { "control": "right", "source": { "kind": "axis", "index": 0, "direction": "positive" } },
+        { "control": "up", "source": { "kind": "axis", "index": 1, "direction": "negative" } },
+        { "control": "down", "source": { "kind": "axis", "index": 1, "direction": "positive" } }
+      ]
+    }
+  ]
+}

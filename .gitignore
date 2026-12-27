@@ -59,10 +59,52 @@ settings.normalized.json
 
 # Midias e videos pesados de temas
 desktop/public/themes/**/videos/
-*.mp4 
+*.mp4
 *.mp3
 
 # Testes centralizados e caches gerados do Python
 **/__pycache__/
 **/*.py[cod]
 **/*.egg-info/
+
+# ==================================================
+# EXCECOES: arquivos necessarios ao UGEE CI e Release
+# ==================================================
+
+# Testes e exemplos Rust
+!/teste/rust/
+!/teste/rust/**
+
+# Testes Python
+!/teste/python/
+!/teste/python/**
+
+# Fixtures utilizados pelos testes Rust
+!/teste/fixtures/
+/teste/fixtures/*
+
+!/teste/fixtures/ugee-config/
+!/teste/fixtures/ugee-config/es_settings.sanitized.cfg
+
+!/teste/fixtures/ugee-platforms/
+!/teste/fixtures/ugee-platforms/es_systems.cfg
+
+!/teste/fixtures/ugee-library/
+!/teste/fixtures/ugee-library/gamelist.sample.xml
+
+!/teste/fixtures/ugee-emulator/
+!/teste/fixtures/ugee-emulator/emulators.sample.json
+
+!/teste/fixtures/ugee-input/
+!/teste/fixtures/ugee-input/controllers.sample.json
+
+# Scripts necessários ao UGEE Release
+!/teste/validacao/
+/teste/validacao/*
+
+!/teste/validacao/blocos/
+/teste/validacao/blocos/*
+!/teste/validacao/blocos/validar_bloco8.ps1
+
+!/teste/validacao/test-install-lifecycle.ps1
+!/teste/validacao/verify-release.ps1
