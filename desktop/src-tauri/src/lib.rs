@@ -297,7 +297,6 @@ fn build_runtime_bindings(
     bindings
 }
 
-
 /// Resolve o fallback externo do Atari 2600 sem alterar o fluxo dos demais sistemas.
 ///
 /// A configuração GPBOX continua tendo prioridade. O fallback só é usado quando
@@ -372,7 +371,9 @@ fn executable_is_available(program: &str) -> bool {
     }
 
     if path.is_absolute() || path.components().count() > 1 {
-        return executable_candidates(path).iter().any(|candidate| candidate.is_file());
+        return executable_candidates(path)
+            .iter()
+            .any(|candidate| candidate.is_file());
     }
 
     find_program_on_path(program).is_some()
@@ -381,9 +382,12 @@ fn executable_is_available(program: &str) -> bool {
 fn executable_candidates(path: &Path) -> Vec<PathBuf> {
     let mut candidates = vec![path.to_path_buf()];
     if path.extension().is_none() {
-        let extensions = env::var("PATHEXT")
-            .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
-        for extension in extensions.split(';').map(str::trim).filter(|value| !value.is_empty()) {
+        let extensions = env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
+        for extension in extensions
+            .split(';')
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
             candidates.push(PathBuf::from(format!(
                 "{}{}",
                 path.to_string_lossy(),
@@ -414,8 +418,8 @@ fn find_retroarch_executable(root: Option<&Path>) -> Option<PathBuf> {
         }
     }
 
-    if let Some(path) = find_program_on_path("retroarch.exe")
-        .or_else(|| find_program_on_path("retroarch"))
+    if let Some(path) =
+        find_program_on_path("retroarch.exe").or_else(|| find_program_on_path("retroarch"))
     {
         return Some(path);
     }
@@ -440,9 +444,7 @@ fn find_retroarch_executable(root: Option<&Path>) -> Option<PathBuf> {
     }
 
     if let Some(local_app_data) = env::var_os("LOCALAPPDATA") {
-        candidates.push(
-            PathBuf::from(local_app_data).join("Programs/RetroArch/retroarch.exe"),
-        );
+        candidates.push(PathBuf::from(local_app_data).join("Programs/RetroArch/retroarch.exe"));
     }
     if let Some(app_data) = env::var_os("APPDATA") {
         candidates.push(PathBuf::from(app_data).join("RetroArch/retroarch.exe"));
@@ -451,11 +453,7 @@ fn find_retroarch_executable(root: Option<&Path>) -> Option<PathBuf> {
     candidates.into_iter().find(|candidate| candidate.is_file())
 }
 
-fn find_stella_core(
-    retroarch: &Path,
-    root: Option<&Path>,
-    core_id: &str,
-) -> Option<PathBuf> {
+fn find_stella_core(retroarch: &Path, root: Option<&Path>, core_id: &str) -> Option<PathBuf> {
     let filename = stella_core_filename(core_id)?;
 
     if let Some(configured) = env::var_os("UGEE_STELLA_CORE") {
@@ -1462,16 +1460,12 @@ pub fn run() {
         .expect("não foi possível iniciar o aplicativo UGEE");
 }
 
-
 #[cfg(test)]
 mod atari_launch_fallback_tests {
     use super::*;
 
     fn temp_root(label: &str) -> PathBuf {
-        let path = env::temp_dir().join(format!(
-            "ugee-atari-{label}-{}",
-            current_unix_ms()
-        ));
+        let path = env::temp_dir().join(format!("ugee-atari-{label}-{}", current_unix_ms()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).expect("criar diretório temporário");
         path
@@ -1530,7 +1524,8 @@ mod atari_launch_fallback_tests {
         let mut input = prepared("atari2600", configured.to_string_lossy().into_owned());
         input.args = vec!["-L".to_owned(), "custom-core.dll".to_owned()];
 
-        let resolved = resolve_atari_launch(input.clone(), Some(&root)).expect("manter configuração");
+        let resolved =
+            resolve_atari_launch(input.clone(), Some(&root)).expect("manter configuração");
         assert_eq!(resolved, input);
 
         fs::remove_dir_all(root).expect("remover diretório temporário");
@@ -1539,7 +1534,12 @@ mod atari_launch_fallback_tests {
     #[test]
     fn does_not_change_launches_for_other_platforms() {
         let root = temp_root("other-platform");
-        let input = prepared("psx", root.join("missing/retroarch.exe").to_string_lossy().into_owned());
+        let input = prepared(
+            "psx",
+            root.join("missing/retroarch.exe")
+                .to_string_lossy()
+                .into_owned(),
+        );
 
         let resolved = resolve_atari_launch(input.clone(), Some(&root))
             .expect("não aplicar fallback a outra plataforma");
