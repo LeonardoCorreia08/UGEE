@@ -1,0 +1,132 @@
+{
+  "version": "1.5",
+  "default_core_path": "",
+  "default_core_name": "",
+  "label_display_mode": 0,
+  "right_thumbnail_mode": 0,
+  "left_thumbnail_mode": 0,
+  "thumbnail_match_mode": 0,
+  "sort_mode": 2,
+  "items": [
+    {
+      "path": "D:\\Github\\UGEE\\roms\\atari2600\\Enduro (1983) (Activision-Dactar) (PAL-M) [!].a26",
+      "label": "",
+      "core_path": "D:\\Github\\UGEE\\RetroArch\\cores\\stella_libretro.dll",
+      "core_name": "Atari - 2600 (Stella)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "G:\\GPBOXPC\\gpbox\\roms\\psx\\Chrono Trigger (USA).bin",
+      "label": "",
+      "core_path": "H:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "H:\\RetroArch-Win64\\downloads\\Brain Lord (USA).zip#Brain Lord (USA).smc",
+      "label": "",
+      "core_path": "H:\\RetroArch-Win64\\cores\\snes9x_libretro.dll",
+      "core_name": "Nintendo - SNES / SFC (Snes9x)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "I:\\Super Mario RPG - Legend of the Seven Stars (USA).zip#Super Mario RPG - Legend of the Seven Stars (USA).smc",
+      "label": "",
+      "core_path": "H:\\RetroArch-Win64\\cores\\snes9x_libretro.dll",
+      "core_name": "Nintendo - SNES / SFC (Snes9x)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "I:\\Brain Lord (USA).zip#Brain Lord (USA).smc",
+      "label": "",
+      "core_path": "H:\\RetroArch-Win64\\cores\\snes9x_libretro.dll",
+      "core_name": "Nintendo - SNES / SFC (Snes9x)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "I:\\Brain Lord (USA).zip#Brain Lord (U) [!].smc",
+      "label": "",
+      "core_path": "H:\\RetroArch-Win64\\cores\\snes9x_libretro.dll",
+      "core_name": "Nintendo - SNES / SFC (Snes9x)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\Rhapsody - A Musical Adventure.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\EBOOT.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\Digimon World.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\Spyro the Dragon.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\Blood Omen - Legacy of Kain.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\Final Fantasy IX.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\Breath of Fire IV.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\Final Fantasy Chronicles - Chrono Trigger.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    },
+    {
+      "path": "D:\\GPBOXPC\\gpbox\\roms\\psx\\Tekken 3.PBP",
+      "label": "",
+      "core_path": "C:\\RetroArch-Win64\\cores\\pcsx_rearmed_libretro.dll",
+      "core_name": "Sony - PlayStation (PCSX ReARMed)",
+      "crc32": "",
+      "db_name": ""
+    }
+  ]
+}

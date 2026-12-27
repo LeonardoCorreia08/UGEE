@@ -43,7 +43,7 @@ settings.normalized.json
 /assets/
 /docs/
 /userdata_bloco7_teste/
-
+/_inc/
 # ROMs: manter apenas arquivos de referencia e a estrutura Atari 2600
 /roms/*
 !/roms/README.md

@@ -1,0 +1,57 @@
+cheats = 14
+
+cheat0_desc = "Dinheiro Infinito (Max Gold)"
+cheat0_code = "80020C52 7F00+80020C54 9896"
+cheat0_enable = false
+
+cheat1_desc = "HP Infinito - Personagem 1"
+cheat1_code = "80023E30 03E7"
+cheat1_enable = false
+
+cheat2_desc = "Salvar em Qualquer Lugar"
+cheat2_code = "300101CF 0080"
+cheat2_enable = false
+
+cheat3_desc = "Desbloquear Extras e New Game+"
+cheat3_code = "800DD70A FFFF+800AC99C FFD0"
+cheat3_enable = false
+
+cheat4_desc = "MP Infinito - Personagem 1"
+cheat4_code = "80023E34 0063"
+cheat4_enable = false
+
+cheat5_desc = "HP Infinito - Personagem 2"
+cheat5_code = "80023E80 03E7"
+cheat5_enable = false
+
+cheat6_desc = "MP Infinito - Personagem 2"
+cheat6_code = "80023E84 0063"
+cheat6_enable = false
+
+cheat7_desc = "HP Infinito - Personagem 3"
+cheat7_code = "80023ED0 03E7"
+cheat7_enable = false
+
+cheat8_desc = "MP Infinito - Personagem 3"
+cheat8_code = "80023ED4 0063"
+cheat8_enable = false
+
+cheat9_desc = "Experiencia Maxima (Nivel 99) - Crono"
+cheat9_code = "80023E3C 967F+80023E3E 0098"
+cheat9_enable = false
+
+cheat10_desc = "Todos os Itens e Equipamentos (Cuidado: pode gerar itens de chave fora de hora)"
+cheat10_code = "50003C02 0000+30020200 0063"
+cheat10_enable = false
+
+cheat11_desc = "Sem Batalhas Aleatorias (Walk Through Battles - Segure L2)"
+cheat11_code = "D00200F0 0001+8001A438 0000"
+cheat11_enable = false
+
+cheat12_desc = "Ataque Rapido / ATB Cheio - Personagem 1"
+cheat12_code = "80024000 00FF"
+cheat12_enable = false
+
+cheat13_desc = "Ganhar Sempre Silver Points (Feira de Millennial Fair)"
+cheat13_code = "80020C56 00C8"
+cheat13_enable = false

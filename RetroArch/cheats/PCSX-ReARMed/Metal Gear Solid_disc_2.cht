@@ -1,0 +1,97 @@
+cheats = 23 
+
+cheat0_desc = "PRISMATICOS"
+cheat0_code = "800B5F74+0001"
+cheat0_enable = false 
+
+cheat1_desc = "CAJA DE CARTON A"
+cheat1_code = "800B5F76+0001"
+cheat1_enable = false 
+
+cheat2_desc = "Extra Ammo C-4"
+cheat2_code = "80069C1C+0001"
+cheat2_enable = false 
+
+cheat3_desc = "CAJA DE CARTON B"
+cheat3_code = "800B5F78+0001"
+cheat3_enable = false 
+
+cheat4_desc = "LENTES DE VISION NOCTURNA"
+cheat4_code = "800B5F7C+0001"
+cheat4_enable = false 
+
+cheat5_desc = "LENTES TERMICAS"
+cheat5_code = "800B5F7E+0001"
+cheat5_enable = false 
+
+cheat6_desc = "MASCARA ANTI - GAS"
+cheat6_code = "800B5F80+0001"
+cheat6_enable = false 
+
+cheat7_desc = "BODY ARMOR"
+cheat7_code = "800B5F82+0001"
+cheat7_enable = false 
+
+cheat8_desc = "STEALTH"
+cheat8_code = "800B5F86+0001"
+cheat8_enable = false 
+
+cheat9_desc = "BANDANA"
+cheat9_code = "800B5F88+0001"
+cheat9_enable = false 
+
+cheat10_desc = "CAMARA"
+cheat10_code = "800B5F8A+0001"
+cheat10_enable = false 
+
+cheat11_desc = "RACCIONES"
+cheat11_code = "800B5F8C+03E7+800B5FA2+03E7"
+cheat11_enable = false 
+
+cheat12_desc = "DIAZEPAMS"
+cheat12_code = "800B5F90+03E7+800B5FA6+03E7"
+cheat12_enable = false 
+
+cheat13_desc = "Have 255 Rations"
+cheat13_code = "800B7574+03E7+800B758A+03E7"
+cheat13_enable = false 
+
+cheat14_desc = "LLAVE PAL"
+cheat14_code = "800B5F92+0001"
+cheat14_enable = false 
+
+cheat15_desc = "TARJETA - LLAVE NIVEL 100"
+cheat15_code = "800B5F94+0064"
+cheat15_enable = false 
+
+cheat16_desc = "DETECTOR DE MINAS"
+cheat16_code = "800B5F98+0001"
+cheat16_enable = false 
+
+cheat17_desc = "PISTOLA SOCOM"
+cheat17_code = "800B5F4A+03E7+800B5F5E+03E7"
+cheat17_enable = false 
+
+cheat18_desc = "RIFLE FAMAS"
+cheat18_code = "800B5F4C+03E7+800B5F60+03E7"
+cheat18_enable = false 
+
+cheat19_desc = "NIKITA"
+cheat19_code = "800B5F50+03E7+800B5F64+03E7"
+cheat19_enable = false 
+
+cheat20_desc = "EXPLOSIVOS C4"
+cheat20_code = "800B5F56+03E7+800B5F6A+03E7"
+cheat20_enable = false 
+
+cheat21_desc = "SALUD INFINITA"
+cheat21_code = "800B5F3E+0600"
+cheat21_enable = false 
+
+cheat22_desc = "SALUD AL MAXIMO"
+cheat22_code = "800B5F40+0600"
+cheat22_enable = false 
+
+
+
+

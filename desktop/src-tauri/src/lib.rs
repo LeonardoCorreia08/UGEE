@@ -1,9 +1,8 @@
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
-    env,
-    fs,
+    env, fs,
     path::{Path, PathBuf},
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
@@ -11,9 +10,12 @@ use std::{
 use tauri::{Manager, State};
 use ugee_core::{
     AppState, CorePaths, ExecutionOptions, GameCatalog, GameIdentity, GameQuery,
-    InputProfileCatalog, LaunchSelection, PreparedLaunch, RuntimeBindings,
-    SessionId, SessionSnapshot, StateStore, UgeeCore,
+    InputProfileCatalog, LaunchSelection, PreparedLaunch, RuntimeBindings, SessionId,
+    SessionSnapshot, StateStore, UgeeCore,
 };
+
+#[path = "../../../emuladores/atari2600/mod.rs"]
+mod atari2600;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -224,8 +226,7 @@ fn has_configuration_files(root: &Path) -> bool {
     let nested_config = root.join("config");
     (nested_config.join("es_systems.cfg").is_file()
         && nested_config.join("es_settings.cfg").is_file())
-        || (root.join("es_systems.cfg").is_file()
-            && root.join("es_settings.cfg").is_file())
+        || (root.join("es_systems.cfg").is_file() && root.join("es_settings.cfg").is_file())
 }
 
 fn find_root_from_ancestor(start: &Path) -> Option<PathBuf> {
@@ -239,12 +240,12 @@ fn find_root_from_ancestor(start: &Path) -> Option<PathBuf> {
 }
 
 fn app_settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let directory = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| format!("Não foi possível localizar a pasta de configuração do UGEE: {error}"))?;
-    fs::create_dir_all(&directory)
-        .map_err(|error| format!("Não foi possível criar a pasta de configuração do UGEE: {error}"))?;
+    let directory = app.path().app_config_dir().map_err(|error| {
+        format!("Não foi possível localizar a pasta de configuração do UGEE: {error}")
+    })?;
+    fs::create_dir_all(&directory).map_err(|error| {
+        format!("Não foi possível criar a pasta de configuração do UGEE: {error}")
+    })?;
     Ok(directory.join("installation.json"))
 }
 
@@ -388,9 +389,7 @@ fn installation_info(root: Option<PathBuf>, source: String) -> InstallationInfo 
     };
 
     let nested_config = root.join("config");
-    let config_directory = if nested_config.is_dir()
-        || !root.join("es_systems.cfg").is_file()
-    {
+    let config_directory = if nested_config.is_dir() || !root.join("es_systems.cfg").is_file() {
         nested_config
     } else {
         root.clone()
@@ -404,8 +403,12 @@ fn installation_info(root: Option<PathBuf>, source: String) -> InstallationInfo 
     InstallationInfo {
         root_directory: Some(root.to_string_lossy().into_owned()),
         config_directory: Some(config_directory.to_string_lossy().into_owned()),
-        systems_path: systems.is_file().then(|| systems.to_string_lossy().into_owned()),
-        settings_path: settings.is_file().then(|| settings.to_string_lossy().into_owned()),
+        systems_path: systems
+            .is_file()
+            .then(|| systems.to_string_lossy().into_owned()),
+        settings_path: settings
+            .is_file()
+            .then(|| settings.to_string_lossy().into_owned()),
         roms_directory_exists: roms.is_dir(),
         roms_directory: Some(roms.to_string_lossy().into_owned()),
         source,
@@ -440,7 +443,10 @@ fn child_directory_case_insensitive(parent: &Path, expected_name: &str) -> Optio
     fs::read_dir(parent).ok()?.flatten().find_map(|entry| {
         let path = entry.path();
         (path.is_dir()
-            && entry.file_name().to_string_lossy().eq_ignore_ascii_case(expected_name))
+            && entry
+                .file_name()
+                .to_string_lossy()
+                .eq_ignore_ascii_case(expected_name))
         .then_some(path)
     })
 }
@@ -502,7 +508,12 @@ fn known_rom_folder_aliases(platform_id: &str) -> &'static [&'static str] {
         "psx" => &["ps1", "playstation", "playstation1", "sonyplaystation1"],
         "ps2" => &["playstation2", "sonyplaystation2"],
         "ps3" => &["playstation3", "sonyplaystation3"],
-        "snes" => &["sfc", "supernes", "supernintendo", "supernintendoentertainmentsystem"],
+        "snes" => &[
+            "sfc",
+            "supernes",
+            "supernintendo",
+            "supernintendoentertainmentsystem",
+        ],
         "nes" => &["famicom", "nintendoentertainmentsystem"],
         "megadrive" => &["genesis", "segagenesis", "md"],
         "mastersystem" => &["sms", "segamastersystem"],
@@ -545,12 +556,22 @@ fn platform_directory_score(platform: &ugee_core::Platform, directory_name: &str
         score += 120;
     }
 
-    if platform.platform_aliases.iter().any(|alias| normalize_match_text(alias) == directory) {
+    if platform
+        .platform_aliases
+        .iter()
+        .any(|alias| normalize_match_text(alias) == directory)
+    {
         score += 145;
     }
-    if known_rom_folder_aliases(&platform.id).iter().any(|alias| *alias == directory) {
+    if known_rom_folder_aliases(&platform.id)
+        .iter()
+        .any(|alias| *alias == directory)
+    {
         score += 140;
-    } else if known_rom_folder_aliases(&platform.id).iter().any(|alias| directory.contains(alias)) {
+    } else if known_rom_folder_aliases(&platform.id)
+        .iter()
+        .any(|alias| directory.contains(alias))
+    {
         score += 85;
     }
 
@@ -592,17 +613,12 @@ fn find_platform_directory(
         }
     }
 
-    candidates.sort_by(|left, right| {
-        right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1))
-    });
+    candidates.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
 
     candidates.into_iter().next().map(|(_, path)| path)
 }
 
-fn find_platform_gamelist(
-    platform: &ugee_core::Platform,
-    roms_directory: &Path,
-) -> Option<String> {
+fn find_platform_gamelist(platform: &ugee_core::Platform, roms_directory: &Path) -> Option<String> {
     let gamelist = find_platform_directory(platform, roms_directory)?.join("gamelist.xml");
     gamelist
         .is_file()
@@ -620,7 +636,11 @@ fn xml_escape(value: &str) -> String {
 
 fn safe_file_component(value: &str) -> String {
     let normalized = normalize_match_text(value);
-    if normalized.is_empty() { "system".to_owned() } else { normalized }
+    if normalized.is_empty() {
+        "system".to_owned()
+    } else {
+        normalized
+    }
 }
 
 fn is_companion_rom_file(path: &Path) -> bool {
@@ -640,30 +660,62 @@ fn is_companion_rom_file(path: &Path) -> bool {
     }
 }
 
-fn collect_rom_files(directory: &Path, accepted_extensions: &[String], depth: usize, output: &mut Vec<PathBuf>) {
+fn collect_rom_files(
+    directory: &Path,
+    accepted_extensions: &[String],
+    depth: usize,
+    output: &mut Vec<PathBuf>,
+) {
     // ROMs podem ficar organizadas em subpastas (por região/disco/coleção).
     // A varredura é limitada para evitar recursão acidental em árvores enormes.
-    if depth > 10 { return; }
-    let Ok(entries) = fs::read_dir(directory) else { return; };
+    if depth > 10 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
     for entry in entries.flatten() {
         // Não seguir links simbólicos: eles podem apontar para fora da pasta ROMs
         // ou criar ciclos durante a varredura recursiva.
-        if entry.file_type().map(|kind| kind.is_symlink()).unwrap_or(true) {
+        if entry
+            .file_type()
+            .map(|kind| kind.is_symlink())
+            .unwrap_or(true)
+        {
             continue;
         }
         let path = entry.path();
         if path.is_dir() {
             let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            if !name.starts_with('.') && !matches!(name.as_str(), "media" | "images" | "videos" | "manuals" | "screenshots" | "covers" | "marquees" | "fanart") {
+            if !name.starts_with('.')
+                && !matches!(
+                    name.as_str(),
+                    "media"
+                        | "images"
+                        | "videos"
+                        | "manuals"
+                        | "screenshots"
+                        | "covers"
+                        | "marquees"
+                        | "fanart"
+                )
+            {
                 collect_rom_files(&path, accepted_extensions, depth + 1, output);
             }
             continue;
         }
-        if !path.is_file() || is_companion_rom_file(&path) { continue; }
-        let Some(extension) = path.extension().and_then(|value| value.to_str()) else { continue; };
+        if !path.is_file() || is_companion_rom_file(&path) {
+            continue;
+        }
+        let Some(extension) = path.extension().and_then(|value| value.to_str()) else {
+            continue;
+        };
         let extension = format!(".{}", extension.to_ascii_lowercase());
         let accepts_extension = accepted_extensions.iter().any(|candidate| {
-            let normalized = candidate.trim().trim_start_matches('.').to_ascii_lowercase();
+            let normalized = candidate
+                .trim()
+                .trim_start_matches('.')
+                .to_ascii_lowercase();
             format!(".{normalized}") == extension
         });
         if accepts_extension {
@@ -671,7 +723,6 @@ fn collect_rom_files(directory: &Path, accepted_extensions: &[String], depth: us
         }
     }
 }
-
 
 fn normalized_path_key(path: &Path) -> String {
     let resolved = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
@@ -691,6 +742,8 @@ fn effective_rom_extensions(platform: &ugee_core::Platform) -> Vec<String> {
     match normalize_match_text(&platform.id).as_str() {
         "psx" | "ps1" | "playstation1" | "ps2" | "playstation2" => {
             extensions.push(".bin".to_owned());
+            extensions.push(".cue".to_owned());
+            extensions.push(".m3u".to_owned());
         }
         _ => {}
     }
@@ -714,7 +767,11 @@ fn observed_file_extensions(
     };
 
     for entry in entries.flatten() {
-        if entry.file_type().map(|kind| kind.is_symlink()).unwrap_or(true) {
+        if entry
+            .file_type()
+            .map(|kind| kind.is_symlink())
+            .unwrap_or(true)
+        {
             continue;
         }
 
@@ -724,8 +781,14 @@ fn observed_file_extensions(
             if !name.starts_with('.')
                 && !matches!(
                     name.as_str(),
-                    "media" | "images" | "videos" | "manuals" | "screenshots"
-                        | "covers" | "marquees" | "fanart"
+                    "media"
+                        | "images"
+                        | "videos"
+                        | "manuals"
+                        | "screenshots"
+                        | "covers"
+                        | "marquees"
+                        | "fanart"
                 )
             {
                 observed_file_extensions(&path, depth + 1, output);
@@ -750,7 +813,11 @@ fn supported_rom_extension(path: &Path, accepted_extensions: &[String]) -> bool 
     })
 }
 
-fn entry_path_candidates(raw_path: &str, rom_directory: &Path, gamelist_directory: &Path) -> Vec<PathBuf> {
+fn entry_path_candidates(
+    raw_path: &str,
+    rom_directory: &Path,
+    gamelist_directory: &Path,
+) -> Vec<PathBuf> {
     let raw = raw_path.trim().trim_matches('"').trim_matches('\'');
     if raw.is_empty() {
         return Vec::new();
@@ -765,7 +832,10 @@ fn entry_path_candidates(raw_path: &str, rom_directory: &Path, gamelist_director
         .strip_prefix("./")
         .or_else(|| raw.strip_prefix(".\\"))
         .unwrap_or(raw);
-    let mut candidates = vec![rom_directory.join(relative), gamelist_directory.join(relative)];
+    let mut candidates = vec![
+        rom_directory.join(relative),
+        gamelist_directory.join(relative),
+    ];
     if let Some(roms_root) = rom_directory.parent() {
         candidates.push(roms_root.join(relative));
     }
@@ -826,13 +896,18 @@ fn entry_exists_in_rom_directory(
     // declarar o caminho relativo à raiz. A correspondência por nome só é
     // aceita depois de confirmar que o arquivo está fisicamente na pasta ROMs
     // desta plataforma (actual_rom_files é obtido por uma varredura real).
-    let Some(file_name) = Path::new(&entry.path).file_name().and_then(|value| value.to_str()) else {
+    let Some(file_name) = Path::new(&entry.path)
+        .file_name()
+        .and_then(|value| value.to_str())
+    else {
         return false;
     };
     let key = file_name.to_ascii_lowercase();
     actual_rom_names.contains(&key)
         || actual_rom_files.iter().any(|candidate| {
-            candidate.file_name().and_then(|value| value.to_str())
+            candidate
+                .file_name()
+                .and_then(|value| value.to_str())
                 .is_some_and(|name| name.eq_ignore_ascii_case(file_name))
         })
 }
@@ -850,18 +925,30 @@ fn generate_gamelist_from_roms(
     collect_rom_files(rom_directory, &accepted_extensions, 0, &mut files);
     files.sort_by(|left, right| left.file_name().cmp(&right.file_name()));
     files.dedup();
-    if files.is_empty() { return None; }
+    if files.is_empty() {
+        return None;
+    }
 
     let cache_directory = app.path().app_data_dir().ok()?.join("generated-gamelists");
     fs::create_dir_all(&cache_directory).ok()?;
-    let folder_name = rom_directory.file_name().and_then(|value| value.to_str()).unwrap_or("roms");
-    let file_name = format!("{}-{}.xml", safe_file_component(&platform.id), safe_file_component(folder_name));
+    let folder_name = rom_directory
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("roms");
+    let file_name = format!(
+        "{}-{}.xml",
+        safe_file_component(&platform.id),
+        safe_file_component(folder_name)
+    );
     let output_path = cache_directory.join(file_name);
 
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gameList>\n");
     for file in files {
         let path = file.to_string_lossy();
-        let name = file.file_stem().and_then(|value| value.to_str()).unwrap_or("Jogo");
+        let name = file
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("Jogo");
         xml.push_str("  <game>\n    <path>");
         xml.push_str(&xml_escape(&path));
         xml.push_str("</path>\n    <name>");
@@ -910,15 +997,21 @@ fn save_installation_root(
     let file = app_settings_file(&app)?;
     let json = serde_json::to_string_pretty(&settings)
         .map_err(|error| format!("Não foi possível preparar a configuração: {error}"))?;
-    fs::write(&file, json)
-        .map_err(|error| format!("Não foi possível salvar a configuração em {}: {error}", file.display()))?;
+    fs::write(&file, json).map_err(|error| {
+        format!(
+            "Não foi possível salvar a configuração em {}: {error}",
+            file.display()
+        )
+    })?;
 
-    Ok(installation_info(Some(root), "PREFERÊNCIA SALVA".to_owned()))
+    Ok(installation_info(
+        Some(root),
+        "PREFERÊNCIA SALVA".to_owned(),
+    ))
 }
 
 fn open_core(systems_path: String, settings_path: String) -> Result<UgeeCore, String> {
-    UgeeCore::open(CorePaths::new(systems_path, settings_path))
-        .map_err(|error| error.to_string())
+    UgeeCore::open(CorePaths::new(systems_path, settings_path)).map_err(|error| error.to_string())
 }
 
 fn home_directory() -> Option<PathBuf> {
@@ -1021,9 +1114,16 @@ fn load_platform_catalog(
     // Uma pasta física representa um único sistema na biblioteca. Isso evita que
     // entradas repetidas no CFG apareçam duas vezes quando apontam para a mesma ROM.
     matches.sort_by(|left, right| {
-        right.0.cmp(&left.0)
+        right
+            .0
+            .cmp(&left.0)
             .then_with(|| left.2.cmp(&right.2))
-            .then_with(|| left.1.full_name.to_lowercase().cmp(&right.1.full_name.to_lowercase()))
+            .then_with(|| {
+                left.1
+                    .full_name
+                    .to_lowercase()
+                    .cmp(&right.1.full_name.to_lowercase())
+            })
     });
     let mut used_rom_directories = std::collections::HashSet::new();
     let mut platforms = matches
@@ -1062,11 +1162,19 @@ fn load_platform_catalog(
                 accepted_extensions: accepted_extensions.clone(),
                 rom_file_count,
                 emulator_count: platform.emulators.len(),
-                core_count: platform.emulators.iter().map(|emulator| emulator.cores.len()).sum(),
-                emulators: platform.emulators.iter().map(|emulator| EmulatorOption {
-                    id: emulator.id.clone(),
-                    cores: emulator.cores.iter().map(|core| core.id.clone()).collect(),
-                }).collect(),
+                core_count: platform
+                    .emulators
+                    .iter()
+                    .map(|emulator| emulator.cores.len())
+                    .sum(),
+                emulators: platform
+                    .emulators
+                    .iter()
+                    .map(|emulator| EmulatorOption {
+                        id: emulator.id.clone(),
+                        cores: emulator.cores.iter().map(|core| core.id.clone()).collect(),
+                    })
+                    .collect(),
             })
         })
         .collect::<Vec<_>>();
@@ -1088,7 +1196,12 @@ fn load_platform_catalog(
         .len();
     let distinct_emulators = platforms
         .iter()
-        .flat_map(|platform| platform.emulators.iter().map(|emulator| emulator.id.to_ascii_lowercase()))
+        .flat_map(|platform| {
+            platform
+                .emulators
+                .iter()
+                .map(|emulator| emulator.id.to_ascii_lowercase())
+        })
         .collect::<std::collections::HashSet<_>>()
         .len();
     let stats = overview.platform_stats;
@@ -1099,17 +1212,29 @@ fn load_platform_catalog(
         roms_directory_exists,
         platform_count: active_platform_count,
         unique_platform_ids,
-        emulator_bindings: platforms.iter().map(|platform| platform.emulator_count).sum(),
+        emulator_bindings: platforms
+            .iter()
+            .map(|platform| platform.emulator_count)
+            .sum(),
         distinct_emulators,
         core_bindings: platforms.iter().map(|platform| platform.core_count).sum(),
         distinct_cores: platforms
             .iter()
-            .flat_map(|platform| platform.emulators.iter().flat_map(|emulator| emulator.cores.iter()))
+            .flat_map(|platform| {
+                platform
+                    .emulators
+                    .iter()
+                    .flat_map(|emulator| emulator.cores.iter())
+            })
             .map(|core| core.to_ascii_lowercase())
             .collect::<std::collections::HashSet<_>>()
             .len(),
-        platforms_without_emulators: platforms.iter().filter(|platform| platform.emulators.is_empty()).count(),
-        duplicate_ids: stats.duplicate_ids
+        platforms_without_emulators: platforms
+            .iter()
+            .filter(|platform| platform.emulators.is_empty())
+            .count(),
+        duplicate_ids: stats
+            .duplicate_ids
             .into_iter()
             .map(|duplicate| DuplicatePlatformId {
                 id: duplicate.id,
@@ -1167,9 +1292,16 @@ fn load_platform_games(
     // só depois escolhemos uma gamelist existente ou geramos um índice temporário.
     let accepted_extensions = effective_rom_extensions(platform);
     let mut actual_rom_files = Vec::new();
-    collect_rom_files(&rom_directory, &accepted_extensions, 0, &mut actual_rom_files);
+    collect_rom_files(
+        &rom_directory,
+        &accepted_extensions,
+        0,
+        &mut actual_rom_files,
+    );
     actual_rom_files.sort_by(|left, right| {
-        left.to_string_lossy().to_lowercase().cmp(&right.to_string_lossy().to_lowercase())
+        left.to_string_lossy()
+            .to_lowercase()
+            .cmp(&right.to_string_lossy().to_lowercase())
     });
     actual_rom_files.dedup();
     if actual_rom_files.is_empty() {
@@ -1187,7 +1319,10 @@ fn load_platform_games(
         };
         return Err(format!(
             "Nenhuma ROM compatível foi reconhecida em {} para {}. Extensões aceitas: {}. Extensões encontradas na pasta: {}. Verifique se os arquivos estão diretamente nessa pasta ou em subpastas e se a extensão está cadastrada em es_systems.cfg.",
-            rom_directory.display(), platform.full_name, extensions, observed
+            rom_directory.display(),
+            platform.full_name,
+            extensions,
+            observed
         ));
     }
 
@@ -1243,7 +1378,11 @@ fn load_platform_games(
         .collect::<std::collections::HashSet<_>>();
     let actual_rom_names = actual_rom_files
         .iter()
-        .filter_map(|path| path.file_name().and_then(|value| value.to_str()).map(str::to_ascii_lowercase))
+        .filter_map(|path| {
+            path.file_name()
+                .and_then(|value| value.to_str())
+                .map(str::to_ascii_lowercase)
+        })
         .collect::<std::collections::HashSet<_>>();
 
     // Nunca exibimos títulos antigos apenas porque permanecem no XML: cada
@@ -1306,7 +1445,9 @@ fn load_platform_games(
             effective_gamelist_path = generated_path;
             catalog = core
                 .load_game_catalog(&platform_key, &effective_gamelist_path)
-                .map_err(|error| format!("Não foi possível reconstruir o catálogo das ROMs: {error}"))?;
+                .map_err(|error| {
+                    format!("Não foi possível reconstruir o catálogo das ROMs: {error}")
+                })?;
             original_indices = (0..catalog.entries.len()).collect();
             result = core
                 .query_games(&catalog, &platform_key, &query)
@@ -1320,7 +1461,10 @@ fn load_platform_games(
         .into_iter()
         .map(|item| {
             let filtered_index = item.original_index;
-            let original_index = original_indices.get(filtered_index).copied().unwrap_or(filtered_index);
+            let original_index = original_indices
+                .get(filtered_index)
+                .copied()
+                .unwrap_or(filtered_index);
             let entry = item.entry;
             GameLibraryEntry {
                 original_index,
@@ -1411,8 +1555,9 @@ fn load_game_carousel_assets(
                 })
             })
         });
-        let image_data_url = selected_asset
-            .and_then(|asset| read_image_data_url_limited(Path::new(&asset.resolved.resolved_path), 2 * 1024 * 1024));
+        let image_data_url = selected_asset.and_then(|asset| {
+            read_image_data_url_limited(Path::new(&asset.resolved.resolved_path), 2 * 1024 * 1024)
+        });
         assets.push(GameCarouselAsset {
             original_index: entry_index,
             image_data_url,
@@ -1474,8 +1619,15 @@ fn load_game_details(
         .unwrap_or_default();
 
     let preferred_types = [
-        "image", "thumbnail", "fanart", "marquee", "screenshot",
-        "titleshot", "mix", "cartridge", "boxback",
+        "image",
+        "thumbnail",
+        "fanart",
+        "marquee",
+        "screenshot",
+        "titleshot",
+        "mix",
+        "cartridge",
+        "boxback",
     ];
 
     let image_data_url = preferred_types.iter().find_map(|preferred_type| {
@@ -1558,7 +1710,6 @@ fn build_launch_preview(
         .map_err(|error| error.to_string())
 }
 
-
 #[tauri::command]
 fn load_input_profiles(
     systems_path: String,
@@ -1640,10 +1791,7 @@ fn load_user_state(app: tauri::AppHandle) -> Result<AppState, String> {
 }
 
 #[tauri::command]
-fn remember_platform_selection(
-    app: tauri::AppHandle,
-    platform_key: String,
-) -> Result<(), String> {
+fn remember_platform_selection(app: tauri::AppHandle, platform_key: String) -> Result<(), String> {
     let mut store = open_state_store(&app)?;
     store
         .set_last_selected_platform(platform_key)
@@ -1659,10 +1807,14 @@ fn toggle_game_favorite(
     let mut store = open_state_store(&app)?;
     let identity = GameIdentity::new(platform_key, game_path);
     if store.state().is_favorite(&identity) {
-        store.remove_favorite(&identity).map_err(|error| error.to_string())?;
+        store
+            .remove_favorite(&identity)
+            .map_err(|error| error.to_string())?;
         Ok(false)
     } else {
-        store.add_favorite(identity).map_err(|error| error.to_string())?;
+        store
+            .add_favorite(identity)
+            .map_err(|error| error.to_string())?;
         Ok(true)
     }
 }
@@ -1689,8 +1841,10 @@ fn prepare_game_execution(
         .plan_launch(&catalog, &platform_key, entry_index, &selection)
         .map_err(|error| error.to_string())?;
     let bindings = build_runtime_bindings(&app, root.as_deref(), runtime_bindings);
-    core.prepare_launch(&plan, &bindings)
-        .map_err(|error| format!("Não foi possível preparar os argumentos: {error}"))
+    let prepared = core
+        .prepare_launch(&plan, &bindings)
+        .map_err(|error| format!("Não foi possível preparar os argumentos: {error}"))?;
+    atari2600::resolve_launch(prepared, root.as_deref())
 }
 
 #[tauri::command]
@@ -1706,16 +1860,13 @@ fn start_game_session(
     core_id: Option<String>,
     runtime_bindings: BTreeMap<String, String>,
 ) -> Result<SessionStartResult, String> {
-    let requested_paths = (
-        PathBuf::from(&systems_path),
-        PathBuf::from(&settings_path),
-    );
+    let requested_paths = (PathBuf::from(&systems_path), PathBuf::from(&settings_path));
     let mut runtime = desktop_runtime
         .lock()
         .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
 
-    let needs_new_core = runtime.session_core.is_none()
-        || runtime.session_config.as_ref() != Some(&requested_paths);
+    let needs_new_core =
+        runtime.session_core.is_none() || runtime.session_config.as_ref() != Some(&requested_paths);
 
     if needs_new_core {
         if runtime
@@ -1746,7 +1897,10 @@ fn start_game_session(
     let catalog = core
         .load_game_catalog(&platform_key, &gamelist_path)
         .map_err(|error| error.to_string())?;
-    let game_name = catalog.entries.get(entry_index).and_then(|entry| entry.name.clone());
+    let game_name = catalog
+        .entries
+        .get(entry_index)
+        .and_then(|entry| entry.name.clone());
     let selection = LaunchSelection::new(emulator_id, core_id);
     let plan = core
         .plan_launch(&catalog, &platform_key, entry_index, &selection)
@@ -1755,6 +1909,7 @@ fn start_game_session(
     let prepared = core
         .prepare_launch(&plan, &bindings)
         .map_err(|error| format!("Não foi possível preparar a execução: {error}"))?;
+    let prepared = atari2600::resolve_launch(prepared, root.as_deref())?;
 
     if prepared.program.trim().is_empty() {
         return Err("O executável do emulador está vazio.".to_owned());
@@ -1794,9 +1949,7 @@ fn list_game_sessions(
         .lock()
         .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
     match runtime.session_core.as_mut() {
-        Some(core) => core
-            .poll_all_sessions()
-            .map_err(|error| error.to_string()),
+        Some(core) => core.poll_all_sessions().map_err(|error| error.to_string()),
         None => Ok(Vec::new()),
     }
 }
@@ -1894,7 +2047,10 @@ mod installation_discovery_tests {
         fs::write(config.join("es_settings.cfg"), "<config/>").unwrap();
 
         let systems_path = config.join("es_systems.cfg").to_string_lossy().into_owned();
-        assert_eq!(root_from_systems_path(&systems_path).as_deref(), Some(root.as_path()));
+        assert_eq!(
+            root_from_systems_path(&systems_path).as_deref(),
+            Some(root.as_path())
+        );
 
         fs::remove_dir_all(root).unwrap();
     }
@@ -1910,7 +2066,12 @@ mod installation_discovery_tests {
                 .as_nanos()
         ));
         let config = root.join("config");
-        let theme_config = root.join("desktop").join("public").join("themes").join("gameparts").join("config");
+        let theme_config = root
+            .join("desktop")
+            .join("public")
+            .join("themes")
+            .join("gameparts")
+            .join("config");
         fs::create_dir_all(&config).unwrap();
         fs::create_dir_all(&theme_config).unwrap();
         fs::create_dir_all(root.join("roms").join("psx")).unwrap();
@@ -1918,8 +2079,14 @@ mod installation_discovery_tests {
         fs::write(config.join("es_settings.cfg"), "<config/>").unwrap();
         fs::write(theme_config.join("es_systems.cfg"), "<systemList/>").unwrap();
 
-        let systems_path = theme_config.join("es_systems.cfg").to_string_lossy().into_owned();
-        assert_eq!(root_from_systems_path(&systems_path).as_deref(), Some(root.as_path()));
+        let systems_path = theme_config
+            .join("es_systems.cfg")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            root_from_systems_path(&systems_path).as_deref(),
+            Some(root.as_path())
+        );
 
         fs::remove_dir_all(root).unwrap();
     }
@@ -1943,7 +2110,10 @@ mod installation_discovery_tests {
         let info = installation_info(Some(root.clone()), "TESTE".to_owned());
         assert!(info.config_files_found);
         let expected_systems = config.join("es_systems.cfg").to_string_lossy().into_owned();
-        assert_eq!(info.systems_path.as_deref(), Some(expected_systems.as_str()));
+        assert_eq!(
+            info.systems_path.as_deref(),
+            Some(expected_systems.as_str())
+        );
         assert!(info.roms_directory_exists);
         assert_eq!(normalize_root_directory(&config), root);
 
@@ -1961,7 +2131,12 @@ mod installation_discovery_tests {
                 .as_nanos()
         ));
         let config = root.join("config");
-        let theme_config = root.join("desktop").join("public").join("themes").join("gameparts").join("config");
+        let theme_config = root
+            .join("desktop")
+            .join("public")
+            .join("themes")
+            .join("gameparts")
+            .join("config");
         fs::create_dir_all(&config).unwrap();
         fs::create_dir_all(&theme_config).unwrap();
         let expected_roms = root.join("roms");
@@ -1970,8 +2145,14 @@ mod installation_discovery_tests {
         fs::write(config.join("es_settings.cfg"), "<config/>").unwrap();
         fs::write(theme_config.join("theme.xml"), "<theme/>").unwrap();
 
-        let systems_path = theme_config.join("theme.xml").to_string_lossy().into_owned();
-        assert_eq!(find_existing_roms_directory_from_systems_path(&systems_path).as_deref(), Some(expected_roms.as_path()));
+        let systems_path = theme_config
+            .join("theme.xml")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            find_existing_roms_directory_from_systems_path(&systems_path).as_deref(),
+            Some(expected_roms.as_path())
+        );
 
         fs::remove_dir_all(root).unwrap();
     }
@@ -2037,13 +2218,33 @@ mod installation_discovery_tests {
         let keys = files.iter().map(|path| normalized_path_key(path)).collect();
         let names = files
             .iter()
-            .filter_map(|path| path.file_name().and_then(|value| value.to_str()).map(str::to_ascii_lowercase))
+            .filter_map(|path| {
+                path.file_name()
+                    .and_then(|value| value.to_str())
+                    .map(str::to_ascii_lowercase)
+            })
             .collect();
 
         let missing = sample_game_entry("./Missing.chd");
         let present = sample_game_entry("./Present.chd");
-        assert!(!entry_exists_in_rom_directory(&missing, &root, &root, &platform.accepted_extensions, &files, &keys, &names));
-        assert!(entry_exists_in_rom_directory(&present, &root, &root, &platform.accepted_extensions, &files, &keys, &names));
+        assert!(!entry_exists_in_rom_directory(
+            &missing,
+            &root,
+            &root,
+            &platform.accepted_extensions,
+            &files,
+            &keys,
+            &names
+        ));
+        assert!(entry_exists_in_rom_directory(
+            &present,
+            &root,
+            &root,
+            &platform.accepted_extensions,
+            &files,
+            &keys,
+            &names
+        ));
 
         fs::remove_dir_all(root).unwrap();
     }
@@ -2065,7 +2266,10 @@ mod installation_discovery_tests {
         let mut files = Vec::new();
         collect_rom_files(&root, &accepted, 0, &mut files);
         assert_eq!(files.len(), 1);
-        assert_eq!(files[0].file_name().unwrap().to_string_lossy(), "Game Without Cue.BIN");
+        assert_eq!(
+            files[0].file_name().unwrap().to_string_lossy(),
+            "Game Without Cue.BIN"
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
