@@ -8,11 +8,6 @@
   <strong>Um ambiente unificado para organizar, analisar, preparar e executar bibliotecas de jogos.</strong>
 </p>
 
-<p align="center">
-  <img src="assets/brand/ugee-app-icon.webp" alt="" width="112" />
-  <img src="assets/brand/ugee-symbol-on-dark.webp" alt="" width="112" />
-  <img src="assets/brand/ugee-brand-guide.webp" alt="" width="112" />
-</p>
 
 **UGEE (Universal Game Engine Environment)** é um projeto modular que reúne gerenciamento de bibliotecas de jogos, integração com plataformas e emuladores, análise de arquivos binários, infraestrutura de recompilação, processamento gráfico acelerado e recursos de inteligência artificial. O projeto combina um núcleo em Rust com uma aplicação desktop e componentes especializados em C/C++, Python/PyTorch e WGSL/wgpu.
 
