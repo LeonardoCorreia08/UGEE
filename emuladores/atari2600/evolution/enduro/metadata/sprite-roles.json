@@ -1,0 +1,72 @@
+{
+  "format": "ugee-enduro-sprite-roles",
+  "formatVersion": 1,
+  "platform": "atari2600",
+  "game": "enduro",
+  "visualProfile": "evolution",
+  "atlasManifest": "metadata/sprite-atlas.json",
+  "renderingIntent": {
+    "textureFilter": "nearest",
+    "pixelSnap": true,
+    "alphaBlend": true,
+    "preserveGameplay": true,
+    "avoidStaticScreenOverlay": true,
+    "vehicleStyle": "open-wheel-formula-racing"
+  },
+  "roles": [
+    {
+      "role": "player_vehicle",
+      "spriteId": "car-player-blue",
+      "anchor": "bottom_center",
+      "depth": "foreground"
+    },
+    {
+      "role": "rival_vehicle",
+      "spriteIds": [
+        "car-rival-green",
+        "car-rival-red",
+        "car-rival-silver",
+        "car-rival-yellow"
+      ],
+      "anchor": "bottom_center",
+      "depth": "distance_scaled"
+    },
+    {
+      "role": "roadside_marker",
+      "spriteId": "roadside-bollard",
+      "anchor": "bottom_center",
+      "depth": "distance_scaled"
+    },
+    {
+      "role": "roadside_sign",
+      "spriteId": "roadside-sign",
+      "anchor": "bottom_center",
+      "depth": "distance_scaled"
+    },
+    {
+      "role": "roadside_rocks",
+      "spriteId": "roadside-rocks",
+      "anchor": "bottom_center",
+      "depth": "parallax"
+    },
+    {
+      "role": "vegetation",
+      "spriteIds": [
+        "scenery-bush",
+        "scenery-evergreen",
+        "scenery-oak"
+      ],
+      "anchor": "bottom_center",
+      "depth": "parallax"
+    },
+    {
+      "role": "snow_weather_vegetation",
+      "spriteId": "weather-snow-evergreen",
+      "anchor": "bottom_center",
+      "depth": "parallax"
+    }
+  ],
+  "runtimeStatus": "assets_packaged_frame_telemetry_pending",
+  "notes": "Assets exclusivos de Evolução IA. Veículos são monopostos F1 open-wheel. Jogabilidade e colisões permanecem no estado original; renderização em tempo real aguarda a ligação do adaptador de frames do Stella.",
+  "sceneLayers": "metadata/scene-layers.json"
+}

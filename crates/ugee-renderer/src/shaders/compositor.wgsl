@@ -2,7 +2,7 @@ struct Effects {
     primary: vec4<f32>,   // scanlines, vignette, bloom, gamma
     secondary: vec4<f32>, // brightness, saturation, bloom threshold, dithering
     output_size: vec4<f32>,
-    extra: vec4<f32>,     // contrast, sharpness, RGB mask, phosphor
+    extra: vec4<f32>,     // contrast, sharpness, RGB mask intensity, phosphor intensity
 };
 
 @group(0) @binding(0) var frame_texture: texture_2d<f32>;
@@ -42,45 +42,48 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let source_size = vec2<f32>(textureDimensions(frame_texture, 0));
     let texel = 1.0 / max(source_size, vec2<f32>(1.0));
 
-    let left = textureSample(frame_texture, frame_sampler, input.uv + vec2<f32>(-texel.x, 0.0)).rgb;
-    let right = textureSample(frame_texture, frame_sampler, input.uv + vec2<f32>(texel.x, 0.0)).rgb;
-    let up = textureSample(frame_texture, frame_sampler, input.uv + vec2<f32>(0.0, -texel.y)).rgb;
-    let down = textureSample(frame_texture, frame_sampler, input.uv + vec2<f32>(0.0, texel.y)).rgb;
-    let local_average = (left + right + up + down) * 0.25;
+    let sample_right = textureSample(frame_texture, frame_sampler, input.uv + vec2<f32>( texel.x, 0.0)).rgb;
+    let sample_left  = textureSample(frame_texture, frame_sampler, input.uv + vec2<f32>(-texel.x, 0.0)).rgb;
+    let sample_down  = textureSample(frame_texture, frame_sampler, input.uv + vec2<f32>(0.0,  texel.y)).rgb;
+    let sample_up    = textureSample(frame_texture, frame_sampler, input.uv + vec2<f32>(0.0, -texel.y)).rgb;
+    let neighborhood = (sample_right + sample_left + sample_down + sample_up) * 0.25;
 
-    // Nitidez controlada para HD; valor zero preserva a amostra original.
-    rgb = clamp(rgb + (rgb - local_average) * effects.extra.y, vec3<f32>(0.0), vec3<f32>(1.0));
+    // Nitidez usa o detalhe local, sem alterar a resolução de origem.
+    rgb += (rgb - neighborhood) * effects.extra.y;
 
-    // Bloom suave: realces são adicionados sem substituir o frame original.
-    let bloom_highlights = max(local_average - vec3<f32>(effects.secondary.z), vec3<f32>(0.0));
+    // Bloom é independente da nitidez e só adiciona realces acima do limiar.
+    let threshold = vec3<f32>(effects.secondary.z);
+    let bloom_highlights = max(neighborhood - threshold, vec3<f32>(0.0));
     rgb += bloom_highlights * effects.primary.z;
 
-    // Scanlines e vinheta para CRT.
+    // Contraste centrado em 50% para evitar uma simples multiplicação de brilho.
+    rgb = (rgb - vec3<f32>(0.5)) * effects.extra.x + vec3<f32>(0.5);
+
+    // Máscara de fósforo RGB: simulação espacial estática; não representa persistência temporal.
+    let pixel_phase = u32(floor(input.position.x)) % 3u;
+    let mask_strength = clamp(effects.extra.z, 0.0, 1.0);
+    let phosphor_strength = clamp(effects.extra.w, 0.0, 1.0);
+    let dim = 1.0 - 0.22 * mask_strength;
+    var triad = vec3<f32>(1.0, dim, dim);
+    if pixel_phase == 1u {
+        triad = vec3<f32>(dim, 1.0, dim);
+    } else if pixel_phase == 2u {
+        triad = vec3<f32>(dim, dim, 1.0);
+    }
+    rgb *= mix(vec3<f32>(1.0), triad, mask_strength);
+    rgb *= mix(vec3<f32>(1.0), triad, phosphor_strength * 0.35);
+
+    // Scanlines em coordenadas de saída; intensidade 0 mantém a imagem limpa.
     let scan = 1.0 - effects.primary.x * (0.5 + 0.5 * sin(input.position.y * 3.14159265));
     rgb *= scan;
+
     let centered = input.uv * 2.0 - vec2<f32>(1.0);
     let vignette = clamp(1.0 - dot(centered, centered) * 0.28 * effects.primary.y, 0.0, 1.0);
     rgb *= vignette;
 
     let gray = luminance(rgb);
     rgb = mix(vec3<f32>(gray), rgb, effects.secondary.y);
-    rgb = (rgb - vec3<f32>(0.5)) * effects.extra.x + vec3<f32>(0.5);
     rgb *= effects.secondary.x;
-
-    // RGB mask (máscara em tríades verticais) torna o perfil CRT visualmente verificável.
-    let triad = u32(floor(input.position.x)) % 3u;
-    var mask = vec3<f32>(1.0, 0.76, 0.76);
-    if triad == 1u {
-        mask = vec3<f32>(0.76, 1.0, 0.76);
-    } else if triad == 2u {
-        mask = vec3<f32>(0.76, 0.76, 1.0);
-    }
-    rgb *= mix(vec3<f32>(1.0), mask, effects.extra.z);
-
-    // Leve tonalidade de fósforo para aproximar a resposta de tubos CRT.
-    let phosphor_tint = vec3<f32>(1.0 + 0.025 * effects.extra.w, 1.0, 1.0 - 0.018 * effects.extra.w);
-    rgb *= phosphor_tint;
-
     rgb = pow(max(rgb, vec3<f32>(0.0)), vec3<f32>(1.0 / effects.primary.w));
     rgb += noise(input.position.xy) * effects.secondary.w;
     return vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)), color.a);

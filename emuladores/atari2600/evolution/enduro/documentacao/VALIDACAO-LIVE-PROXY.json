@@ -1,0 +1,72 @@
+{
+  "component": "UGEE Stella Evolution Libretro Proxy",
+  "game": "Enduro",
+  "platform": "Atari 2600",
+  "native_build": {
+    "host": "Linux / GCC 14.2",
+    "compiler": "CMake + g++",
+    "result": "passed",
+    "windows_macro_compatibility": "passed with simulated legacy far/near macros defined; identifiers renamed to far_sum/near_sum"
+  },
+  "tests": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "cases": [
+      "callback Libretro preserves contract and outputs 640x912 XRGB8888",
+      "left, straight and right track states choose distinct player pose and road geometry",
+      "analog/directional input changes player pose and position on a straight source frame; pixels outside the player bounding box remain identical"
+    ],
+    "executed_command": "python -m unittest -v teste/python/test_proxy_live.py",
+    "native_ctest": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "result": "passed"
+    },
+    "python_unittest": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "result": "passed"
+    }
+  },
+  "frame_contract": {
+    "input_reference": "real Enduro Stella screenshot, 160x228",
+    "test_core": "mock Libretro core that replays captured Enduro frames",
+    "output_width": 640,
+    "output_height": 912,
+    "pixel_format": "XRGB8888",
+    "pitch_bytes": 2560,
+    "test_input": "captured Enduro F8 screenshot; synthetic left/right edge offsets are used only to test curve-state selection",
+    "road_control_separation": "Track curve is detected from source-frame road edges; controller steering changes only the player pose/position."
+  },
+  "performance_smoke": {
+    "frames": 120,
+    "elapsed_seconds": 0.19,
+    "note": "120 callbacks com core mock alimentado pela captura F8 real do Enduro; não é benchmark de gameplay completo nem medição no PC Windows do usuário."
+  },
+  "not_verified": [
+    "MSVC build on Windows",
+    "RetroArch + production Stella live launch on Windows",
+    "Tauri desktop build and runtime integration",
+    "full gameplay frame-rate benchmark on target PC"
+  ],
+  "paths": {
+    "game_root": "emuladores/atari2600/evolution/enduro",
+    "assets": "emuladores/atari2600/evolution/enduro/live/assets",
+    "test_capture": "emuladores/atari2600/evolution/enduro/live/testdata/enduro-capture.png",
+    "references": "emuladores/atari2600/evolution/enduro/referencias",
+    "per_rom_config": "emuladores/atari2600/evolution/enduro/retroarch-evolution-<hash>.cfg",
+    "temporary_build": "%TEMP%/ugee-stella-proxy-build-*",
+    "logs": "%LOCALAPPDATA%/UGEE/logs"
+  },
+  "not_created": [
+    "root/referencias",
+    "root/docs",
+    "root/userdata",
+    "root/config/graphics-profiles"
+  ],
+  "compile_fix": "Renomeados os identificadores far/near para far_sum/near_sum para evitar macros legados do Windows SDK/MSVC.",
+  "native_ctest": "CTest configura explicitamente UGEE_TEST_FRAME e UGEE_ENDURO_ASSETS; testa a composição 640x912, não passthrough 160x228."
+}

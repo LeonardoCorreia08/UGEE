@@ -1,0 +1,142 @@
+{
+  "format": "ugee-sprite-atlas",
+  "formatVersion": 1,
+  "texture": "assets/atlas.png",
+  "textureSha256": "47c9e54f20abb5b5d304cd5af561c6cdb335a84484269e7fa4a31bb284830d94",
+  "width": 2048,
+  "height": 1026,
+  "sprites": [
+    {
+      "id": "car-player-blue",
+      "source": "car-player-blue.png",
+      "sourceSha256": "f9f951dcc09a82f33f6d9e8c31666576c56e40f0983c7d38b1755a8818e916f4",
+      "x": 0,
+      "y": 369,
+      "width": 598,
+      "height": 357,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "car-rival-yellow",
+      "source": "car-rival-yellow.png",
+      "sourceSha256": "a81d8336cfc2d3664e6f13404abf50c2ad8835643de34ce72f4060672931b8e9",
+      "x": 606,
+      "y": 369,
+      "width": 598,
+      "height": 356,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "car-rival-red",
+      "source": "car-rival-red.png",
+      "sourceSha256": "6b47aa1da15549ef757f800395c0423a8839db6da038b27747037e35a5a5a942",
+      "x": 1222,
+      "y": 0,
+      "width": 597,
+      "height": 361,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "car-rival-green",
+      "source": "car-rival-green.png",
+      "sourceSha256": "0e94118afda172813be0cd00708921ec8649f88a31a69b471a80a4bf0a5a9fc7",
+      "x": 0,
+      "y": 0,
+      "width": 604,
+      "height": 361,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "car-rival-silver",
+      "source": "car-rival-silver.png",
+      "sourceSha256": "aa906c9a2d5a71e16cb311efe7d53f4219782bff034accd7f914be77b5183db7",
+      "x": 612,
+      "y": 0,
+      "width": 602,
+      "height": 361,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "roadside-bollard",
+      "source": "roadside-bollard.png",
+      "sourceSha256": "2f437c47da03c2953100504843724f8b71c0d1e766b8e49a5c53a80a0fa263b3",
+      "x": 0,
+      "y": 734,
+      "width": 193,
+      "height": 284,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "roadside-rocks",
+      "source": "roadside-rocks.png",
+      "sourceSha256": "761bc9ab6e09e91440baec1ee0b2d4b8fd50e2365960b90ccd25433ebb5f3d58",
+      "x": 487,
+      "y": 734,
+      "width": 339,
+      "height": 168,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "roadside-sign",
+      "source": "roadside-sign.png",
+      "sourceSha256": "716f4dffc845518eb94e388b57821b1b604b35253e5b751dad7bf3db7b06e44c",
+      "x": 201,
+      "y": 734,
+      "width": 278,
+      "height": 247,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "scenery-bush",
+      "source": "scenery-bush.png",
+      "sourceSha256": "c44a350d97e7e8d45d41fa0505b35376dcdce155a9f663043c357134dfca692e",
+      "x": 834,
+      "y": 734,
+      "width": 320,
+      "height": 159,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "scenery-evergreen",
+      "source": "scenery-evergreen.png",
+      "sourceSha256": "93e5799e6e610243dae1ba299988d9b641c333c8829a64e9ca390087dc2cc331",
+      "x": 1212,
+      "y": 369,
+      "width": 234,
+      "height": 342,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "scenery-oak",
+      "source": "scenery-oak.png",
+      "sourceSha256": "b84c56710566886bdb27a0a6c09fbae71f10e8f6f28d8ea2191343f751cbb547",
+      "x": 1454,
+      "y": 369,
+      "width": 337,
+      "height": 317,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    },
+    {
+      "id": "weather-snow-evergreen",
+      "source": "weather-snow-evergreen.png",
+      "sourceSha256": "0e51066b6d627666480fc9d27c5e211ac60f340201ad600d0ee699a6953819e0",
+      "x": 1799,
+      "y": 369,
+      "width": 228,
+      "height": 307,
+      "pivotX": 0.5,
+      "pivotY": 0.9
+    }
+  ]
+}

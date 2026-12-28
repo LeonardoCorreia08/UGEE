@@ -387,6 +387,20 @@ O UGEE examina os arquivos ROM em <code>roms\[pasta da plataforma]</code>. A <co
                       </button>
                     </div>
 
+                    <div class="visual-remaster-control">
+                      <label>
+                        <span>PERFIL GRÃFICO DO JOGO</span>
+                        <select id="visual-profile-select" aria-label="Perfil grÃ¡fico do jogo">
+                          <option value="original">Original</option>
+                          <option value="aprimorado_hd">Aprimorado HD â€” remaster automÃ¡tico por IA</option>
+                          <option value="crt_classic">CRT ClÃ¡ssico</option>
+                          <option value="evolution">EvoluÃ§Ã£o â€” assets e cenÃ¡rios remasterizados</option>
+                        </select>
+                      </label>
+                      <p id="visual-profile-status" role="status" aria-live="polite">
+                        O backend cria prompts e assets automaticamente. A geraÃ§Ã£o remota usa GEMINI_API_KEY e pode consumir crÃ©ditos; assets HD jÃ¡ existentes sÃ£o reutilizados.
+                      </p>
+                    </div>
                     <div class="launch-plan" id="launch-plan" hidden>
                       <div class="launch-plan-status">
                         <span>VALIDAÇÃO DO NÚCLEO RUST</span>

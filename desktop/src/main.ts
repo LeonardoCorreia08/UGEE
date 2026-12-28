@@ -230,6 +230,33 @@ interface InputProfilesSummary {
   profiles: InputProfileOption[];
 }
 
+interface HdRemasterStartResult {
+  jobId: string;
+  state: string;
+  statusFile: string;
+  logFile: string;
+  processId: number;
+}
+
+interface HdRemasterStatus {
+  jobId: string;
+  state: string;
+  progress: number;
+  message: string;
+  error?: string;
+  package?: { packageId: string; packageVersion: string; packagePath: string; assets: number };
+}
+
+interface HdRemasterActivationResult {
+  jobId: string;
+  packageId: string;
+  packageVersion: string;
+  installedPath: string;
+  assets: number;
+  totalBytes: number;
+  alreadyInstalled: boolean;
+  active: boolean;
+}
 interface DesktopState {
   rootDirectory: string | null;
   romsDirectory: string | null;
@@ -360,6 +387,8 @@ const nextPageButton = element<HTMLButtonElement>("next-game-page");
 const launchPanel = element<HTMLElement>("launch-panel");
 const launchEmulatorSelect = element<HTMLSelectElement>("launch-emulator");
 const launchCoreSelect = element<HTMLSelectElement>("launch-core");
+const visualProfileSelect = element<HTMLSelectElement>("visual-profile-select");
+const visualProfileStatus = element<HTMLParagraphElement>("visual-profile-status");
 const prepareLaunchButton = element<HTMLButtonElement>("prepare-launch");
 const launchPlanPanel = element<HTMLDivElement>("launch-plan");
 const launchPlanReadiness = element<HTMLSpanElement>("launch-plan-readiness");
@@ -1750,6 +1779,10 @@ function selectGameEntry(entryIndex: number): void {
   const entry = state.gamePage?.entries.find((candidate) => candidate.originalIndex === entryIndex);
   if (!entry) return;
   state.selectedGameIndex = entry.originalIndex;
+  restoreVisualProfileSelection();
+  visualProfileSelect.value = "original";
+  visualProfileStatus.dataset.state = "idle";
+  visualProfileStatus.textContent = "Selecione Aprimorado HD para gerar e ativar o remaster automaticamente.";
   gameCarousel.setSelected(String(entry.originalIndex));
   gameCarouselHost.querySelector<HTMLButtonElement>(".carousel-card.is-selected")?.focus();
   consoleGamesDrawer.hidden = true;
@@ -2257,6 +2290,7 @@ function currentLaunchArguments(): {
   entryIndex: number;
   emulatorId: string;
   coreId: string | null;
+  visualProfile: string;
   runtimeBindings: Record<string, string>;
 } | null {
   const platform = selectedPlatform();
@@ -2277,6 +2311,7 @@ function currentLaunchArguments(): {
     entryIndex: state.selectedGameIndex,
     emulatorId: emulator.id,
     coreId,
+    visualProfile: visualProfileSelect.value,
     runtimeBindings: readRuntimeBindings()
   };
 }
@@ -2342,6 +2377,14 @@ async function startSelectedGame(): Promise<void> {
     return;
   }
 
+  if (visualProfileSelect.value === "evolution") {
+    try {
+      await ensureEvolutionRemaster();
+    } catch (error) {
+      showToast(`Não foi possível preparar Evolução IA: ${String(error)}`, true);
+      return;
+    }
+  }
   const accepted = window.confirm(
     `Iniciar o jogo com este emulador?\n\n${state.preparedLaunch.program}\n\nO UGEE iniciará o processo diretamente.`
   );
@@ -2480,6 +2523,210 @@ async function toggleSelectedFavorite(): Promise<void> {
   }
 }
 
+function waitForRemasterPoll(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+async function applySelectedVisualProfile(): Promise<void> {
+  const profile = visualProfileSelect.value;
+  if (profile !== "aprimorado_hd" && profile !== "evolution") {
+    visualProfileStatus.dataset.state = "idle";
+    visualProfileStatus.textContent = profile === "original"
+      ? "Perfil Original: os grÃ¡ficos originais serÃ£o preservados."
+      : "Perfil CRT ClÃ¡ssico: os efeitos de tubo serÃ£o aplicados pelo renderer.";
+    return;
+  }
+
+  const platform = selectedPlatform();
+  const entry = state.gamePage?.entries.find((item) => item.originalIndex === state.selectedGameIndex);
+  if (!platform || !entry || entry.kind !== "game" || !state.systemsPath) {
+    visualProfileStatus.dataset.state = "error";
+    visualProfileStatus.textContent = "Selecione um jogo da biblioteca antes de iniciar a remasterizaÃ§Ã£o.";
+    visualProfileSelect.value = "original";
+    return;
+  }
+
+  const gameTitle = entry.name?.trim() || entry.path.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || "Jogo";
+  visualProfileSelect.disabled = true;
+  visualProfileStatus.dataset.state = "running";
+  visualProfileStatus.textContent = "Iniciando anÃ¡lise automÃ¡tica do jogo no backend...";
+  try {
+    const started = await invoke<HdRemasterStartResult>("start_evolution_remaster", {
+      systemsPath: state.systemsPath,
+      gameTitle,
+      platform: platform.id,
+      profile
+    });
+
+    for (let attempt = 0; attempt < 1800; attempt += 1) {
+      const job = await invoke<HdRemasterStatus>("get_evolution_remaster_status", {
+        systemsPath: state.systemsPath,
+        jobId: started.jobId
+      });
+      visualProfileStatus.textContent = `${job.progress ?? 0}% â€” ${job.message || "Processando remaster..."}`;
+      visualProfileStatus.dataset.state = job.state;
+      if (job.state === "failed") {
+        throw new Error(job.error || job.message || "O backend nÃ£o conseguiu concluir o remaster.");
+      }
+      if (job.state === "ready") {
+        const activation = await invoke<HdRemasterActivationResult>("activate_evolution_remaster", {
+          systemsPath: state.systemsPath,
+          jobId: started.jobId
+        });
+        visualProfileStatus.dataset.state = "ready";
+        visualProfileStatus.textContent = `Pacote ${activation.packageId} ${activation.packageVersion} instalado e ativado (${activation.assets} assets). A ligaÃ§Ã£o final ao renderer do emulador permanece em integraÃ§Ã£o.`;
+        showToast(`Remaster HD preparado e ativado: ${activation.packageId}.`);
+        return;
+      }
+      await waitForRemasterPoll(1000);
+    }
+    throw new Error("O remaster excedeu o limite de acompanhamento de 30 minutos.");
+  } catch (error) {
+    visualProfileStatus.dataset.state = "error";
+    visualProfileStatus.textContent = `Falha no remaster: ${String(error)}`;
+    showToast(`NÃ£o foi possÃ­vel concluir o remaster HD: ${String(error)}`, true);
+  } finally {
+    visualProfileSelect.disabled = false;
+  }
+}
+const VISUAL_PROFILE_STORAGE_KEY = "ugee.visualProfilesByGame";
+type VisualProfileId = "original" | "aprimorado_hd" | "crt_classic" | "evolution";
+let visualProfileSelections: Record<string, VisualProfileId> = {};
+const completedEvolutionKeys = new Set<string>();
+let evolutionRemasterPromise: { key: string; promise: Promise<void> } | null = null;
+try {
+  const raw = window.localStorage.getItem(VISUAL_PROFILE_STORAGE_KEY);
+  const parsed: unknown = raw ? JSON.parse(raw) : {};
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    visualProfileSelections = Object.fromEntries(Object.entries(parsed).filter(([key, value]) =>
+      key.length > 0 && ["original", "aprimorado_hd", "crt_classic", "evolution"].includes(String(value)))) as Record<string, VisualProfileId>;
+  }
+} catch { visualProfileSelections = {}; }
+function currentVisualProfileKey(): string | null {
+  const platform = selectedPlatform();
+  const entry = state.gamePage?.entries.find((item) => item.originalIndex === state.selectedGameIndex);
+  return platform && entry ? `${platform.stableKey}::${entry.path}` : null;
+}
+function currentVisualGameTitle(): string {
+  const entry = state.gamePage?.entries.find((item) => item.originalIndex === state.selectedGameIndex);
+  return entry?.name?.trim() || entry?.path.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || "Jogo";
+}
+function saveVisualProfileSelection(): void {
+  const key = currentVisualProfileKey();
+  if (!key) return;
+  visualProfileSelections[key] = visualProfileSelect.value as VisualProfileId;
+  try { window.localStorage.setItem(VISUAL_PROFILE_STORAGE_KEY, JSON.stringify(visualProfileSelections)); } catch { /* seleção permanece nesta sessão */ }
+}
+function restoreVisualProfileSelection(): void {
+  const key = currentVisualProfileKey();
+  const platform = selectedPlatform();
+  const atari = platform?.id.replace(/[^a-z0-9]/gi, "").toLowerCase() === "atari2600";
+  for (const option of [...visualProfileSelect.options]) option.disabled = !atari && option.value !== "original";
+  const selected = atari && key ? visualProfileSelections[key] || "original" : "original";
+  visualProfileSelect.value = selected;
+  if (!atari) {
+    visualProfileStatus.dataset.state = "idle";
+    visualProfileStatus.textContent = "Os quatro perfis gráficos estão integrados nesta etapa para Atari 2600. Neste sistema, mantenha Original.";
+  } else {
+    updateVisualProfileHint();
+  }
+}
+function updateVisualProfileHint(): void {
+  const profile = visualProfileSelect.value as VisualProfileId;
+  const currentKey = currentVisualProfileKey();
+  visualProfileStatus.dataset.state = profile === "evolution" && currentKey && completedEvolutionKeys.has(currentKey) ? "ready" : "idle";
+  const hints: Record<VisualProfileId, string> = {
+    original: "Original: mantém a imagem original, sem shader.",
+    aprimorado_hd: "Aprimorado HD: aumenta a definição com Sharp Bilinear, sem criar ou trocar sprites.",
+    crt_classic: "CRT Clássico: mantém o jogo original e aplica scanlines e máscara RGB sutis.",
+    evolution: "Evolução IA: gera monopostos F1, cenário e HUD; o backend instala o pacote automaticamente. A renderização desses novos sprites em tempo real ainda depende da ponte de frames do Stella."
+  };
+  if (profile === "evolution" && currentKey && completedEvolutionKeys.has(currentKey)) {
+    visualProfileStatus.textContent = "Pacote de Evolução IA instalado e ativado. A substituição visual durante a partida ainda aguarda a ponte de frames do Stella.";
+  } else {
+    visualProfileStatus.textContent = hints[profile];
+  }
+}
+function waitForEvolutionPoll(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+async function ensureEvolutionRemaster(): Promise<void> {
+  const key = currentVisualProfileKey();
+  const platform = selectedPlatform();
+  const systemsPath = state.systemsPath;
+  const gameTitle = currentVisualGameTitle();
+  if (!key || !platform || !systemsPath) throw new Error("Selecione um jogo antes de iniciar Evolução IA.");
+  if (platform.id.replace(/[^a-z0-9]/gi, "").toLowerCase() !== "atari2600") {
+    throw new Error("Evolução IA nesta entrega está habilitada para Atari 2600.");
+  }
+  if (completedEvolutionKeys.has(key)) return;
+  if (evolutionRemasterPromise) {
+    if (evolutionRemasterPromise.key === key) return evolutionRemasterPromise.promise;
+    await evolutionRemasterPromise.promise.catch(() => undefined);
+    return ensureEvolutionRemaster();
+  }
+  const running = (async () => {
+    visualProfileSelect.disabled = true;
+    if (currentVisualProfileKey() === key) {
+      visualProfileStatus.dataset.state = "running";
+      visualProfileStatus.textContent = "Analisando o jogo e preparando prompts de sprites automaticamente...";
+    }
+    try {
+      const started = await invoke<{jobId:string}>("start_evolution_remaster", {
+        systemsPath,
+        gameTitle,
+        platform: platform.id,
+        profile: "evolution"
+      });
+      for (let attempt = 0; attempt < 1800; attempt += 1) {
+        const job = await invoke<{state:string;progress:number;message:string;error?:string}>("get_evolution_remaster_status", {
+          systemsPath,
+          jobId: started.jobId
+        });
+        if (currentVisualProfileKey() === key) {
+          visualProfileStatus.textContent = `${job.progress ?? 0}% — ${job.message || "Produzindo assets..."}`;
+        }
+        if (job.state === "failed") throw new Error(job.error || job.message || "Falha na geração Evolução IA.");
+        if (job.state === "ready") {
+          const activation = await invoke<{packageId:string;packageVersion:string;assets:number}>("activate_evolution_remaster", {
+            systemsPath,
+            jobId: started.jobId
+          });
+          completedEvolutionKeys.add(key);
+          if (currentVisualProfileKey() === key) {
+            visualProfileStatus.dataset.state = "ready";
+            visualProfileStatus.textContent = `Evolução IA pronta: ${activation.packageId} ${activation.packageVersion}, ${activation.assets} assets instalados e ativados. A exibição ao vivo dos novos sprites depende da ponte de frames do Stella.`;
+          }
+          showToast(`Evolução IA de ${gameTitle} produzida, validada e ativada.`);
+          return;
+        }
+        await waitForEvolutionPoll(1000);
+      }
+      throw new Error("O processamento excedeu o limite de 30 minutos.");
+    } catch (error) {
+      if (currentVisualProfileKey() === key) {
+        visualProfileStatus.dataset.state = "error";
+        visualProfileStatus.textContent = `Evolução IA não concluída: ${String(error)}`;
+      }
+      throw error;
+    } finally {
+      visualProfileSelect.disabled = false;
+      if (evolutionRemasterPromise?.key === key) evolutionRemasterPromise = null;
+      if (currentVisualProfileKey() === key && visualProfileSelect.value === "evolution") updateVisualProfileHint();
+    }
+  })();
+  evolutionRemasterPromise = { key, promise: running };
+  return running;
+}
+function onVisualProfileChanged(): void {
+  saveVisualProfileSelection();
+  clearLaunchPlan();
+  if (visualProfileSelect.value === "evolution") {
+    void ensureEvolutionRemaster().catch((error) => showToast(`Falha na Evolução IA: ${String(error)}`, true));
+  } else {
+    updateVisualProfileHint();
+  }
+}
 async function loadInputProfiles(platform: PlatformSummary): Promise<void> {
   state.inputProfiles = [];
   state.inputProfileSource = null;
@@ -2844,6 +3091,8 @@ async function initialize(): Promise<void> {
     }
     previousGamepadControls = new Set<string>();
   });
+
+  visualProfileSelect.addEventListener("change", () => void applySelectedVisualProfile());
 
   element<HTMLElement>("workspace").dataset.view = "library";
   element<HTMLElement>("app").classList.add("console-mode");

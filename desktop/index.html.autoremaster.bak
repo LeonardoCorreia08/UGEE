@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101114" />
+    <meta
+      name="description"
+      content="UGEE — ambiente de gerenciamento e recompilação de jogos."
+    />
+    <title>UGEE</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <section class="startup-splash" id="startup-splash" role="status" aria-live="polite">
+        <img class="splash-background-image" src="./assets/gameparts/wallpaper.png" alt="" aria-hidden="true" />
+        <div class="splash-atmosphere" aria-hidden="true"></div>
+        <div class="splash-content">
+          <div class="splash-arcade-mark" aria-hidden="true">
+            <svg viewBox="0 0 520 430" role="presentation">
+              <path d="M28 26h202v72h44V26h218v154H382v70h110v150H28V250h110v-70H28z" />
+              <path d="M58 58h140v28H58zM322 58h140v28H322zM58 150h92v26H58zM370 150h92v26h-92zM58 280h120v26H58zM342 280h120v26H342zM214 115v82h92v-82M214 230v80h92v-80" />
+              <path d="M28 210h110M382 210h110M28 230h110M382 230h110" />
+            </svg>
+            <div class="splash-joystick"><span></span><i></i></div>
+          </div>
+          <div class="splash-brand">
+            <span class="splash-brand-mark"><i></i><i></i><i></i></span>
+            <strong>UGEE</strong>
+            <small>UNIVERSAL GAME ENGINE ENVIRONMENT</small>
+          </div>
+          <p class="splash-tagline">SEU ACERVO. SEUS SISTEMAS. SEUS JOGOS.</p>
+          <div class="splash-loading">
+            <div class="splash-loading-track"><span id="splash-progress-fill"></span></div>
+            <div class="splash-loading-copy"><span id="splash-status">Preparando o ambiente...</span><strong id="splash-percent">0%</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="UGEE início">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="brand-copy">
+            <strong>UGEE</strong>
+            <small>UNIVERSAL GAME ENGINE ENVIRONMENT</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" aria-label="Navegação principal">
+          <button class="nav-item active" type="button" data-nav="library">Biblioteca</button>
+          <button class="nav-item" type="button" data-nav="platforms">Plataformas</button>
+          <button class="nav-item" type="button" data-nav="sessions">Sessões</button>
+          <button class="nav-item" type="button" data-nav="settings">Configurações</button>
+        </nav>
+
+        <div class="topbar-status">
+          <span class="engine-dot"></span>
+          <span>ENGINE RUST</span>
+          <span class="version" id="app-version">v0.1.0</span>
+        </div>
+      </header>
+
+      <main class="workspace" id="workspace" data-view="library">
+        <section class="main-column" aria-label="Biblioteca UGEE">
+          <section class="console-library-view" id="console-library-view" aria-label="Biblioteca UGEE">
+            <img class="console-backdrop" id="console-backdrop" alt="" aria-hidden="true" hidden />
+            <img class="console-theme-frame" id="console-theme-frame" alt="" aria-hidden="true" hidden />
+            <img class="console-game-marquee" id="console-game-marquee" alt="" aria-hidden="true" hidden />
+            <img class="console-system-logo" id="console-system-logo" alt="" aria-hidden="true" hidden />
+            <img class="console-theme-pointer" id="console-theme-pointer" alt="" aria-hidden="true" hidden />
+            <img class="console-theme-brand" id="console-theme-brand" alt="UGEE" aria-hidden="true" hidden />
+            <div class="console-game-scene" id="console-game-scene" aria-label="Carrossel de jogos" hidden></div>
+
+            <aside class="console-feature-left console-platform-column" aria-label="Plataformas disponíveis">
+              <div class="console-platform-heading">
+                <div class="console-platform-mark" id="console-platform-mark">UG</div>
+                <div class="console-platform-copy">
+                  <span id="console-section-label">PLATAFORMAS DISPONÍVEIS</span>
+                  <h1 id="console-platform-name">UGEE</h1>
+                  <small id="console-platform-maker">Biblioteca de jogos</small>
+                </div>
+              </div>
+              <div class="console-system-carousel system-carousel" id="system-carousel" aria-label="Carrossel de plataformas" hidden></div>
+              <div class="console-poster-frame" hidden>
+                <div class="console-poster-glow" aria-hidden="true"></div>
+                <img id="console-art" alt="Arte do jogo selecionado" hidden />
+                <div class="console-poster-placeholder" id="console-art-placeholder">
+                  <span>UGEE</span><small>GAME LIBRARY</small>
+                </div>
+              </div>
+              <div class="console-left-caption">
+                <div><span>JOGOS NA PLATAFORMA</span><strong id="console-game-count">00</strong></div>
+                <p id="console-game-title">Selecione uma plataforma</p>
+              </div>
+            </aside>
+
+            <section class="console-feature-center console-games-column" aria-label="Jogos da plataforma selecionada">
+              <div class="console-screen-heading" id="console-screen-heading">
+                <div>
+                  <span id="console-feature-label">SELECIONE UM SISTEMA</span>
+                  <h2 id="console-game-title-main">Escolha uma plataforma</h2>
+                </div>
+                <span class="console-screen-status" id="console-game-genre">AGUARDANDO PLATAFORMA</span>
+              </div>
+              <div class="console-games-placeholder" id="console-games-placeholder">
+                <span class="console-games-placeholder-icon">↤</span>
+                <strong>Escolha uma plataforma</strong>
+                <small>Os jogos aparecerão aqui depois que você selecionar um sistema à esquerda.</small>
+              </div>
+              <div class="console-game-carousel game-carousel" id="game-carousel" aria-label="Carrossel de jogos" hidden></div>
+
+              <div class="console-screen-frame" id="console-screen-frame">
+                <div class="console-media-window" id="console-media-window">
+                  <img id="console-preview-image" alt="Prévia do jogo selecionado" hidden />
+                  <div class="console-preview-placeholder" id="console-preview-placeholder">
+                    <span class="console-preview-symbol">▶</span>
+                    <strong>Prévia não cadastrada</strong>
+                    <small>Adicione screenshot ou vídeo à gamelist.xml para exibir a mídia do jogo.</small>
+                  </div>
+                  <div class="console-video-host" id="console-video-host"></div>
+                  <div class="console-screen-vignette" aria-hidden="true"></div>
+                </div>
+                <img class="console-bezel" id="console-bezel" alt="" aria-hidden="true" hidden />
+              </div>
+              <p class="console-game-description" id="console-game-description">Os jogos da plataforma selecionada serão conferidos diretamente na pasta roms.</p>
+
+              <div class="console-bottom-bar">
+                <div class="console-bottom-actions">
+                  <button class="console-action-button" id="console-menu-toggle" type="button" aria-expanded="false">
+                    <span class="console-action-key">≡</span> MENU
+                  </button>
+                  <button class="console-action-button primary" id="console-enter-platform" type="button" disabled hidden>
+                    <span class="console-action-key">A</span> SELECIONAR PLATAFORMA
+                  </button>
+                  <button class="console-action-button" id="console-back-platforms" type="button" hidden>
+                    <span class="console-action-key">B</span> VOLTAR
+                  </button>
+                  <button class="console-action-button" id="console-games-toggle" type="button" aria-expanded="false" hidden>
+                    <span class="console-action-key">X</span> PROCURAR JOGO
+                  </button>
+                  <button class="console-action-button primary" id="console-launch-toggle" type="button" aria-expanded="false" disabled hidden>
+                    <span class="console-action-key">A</span> EXECUTAR
+                  </button>
+                </div>
+                <div class="console-control-hints">
+                  <span id="console-control-hints-platforms">↑ ↓ PLATAFORMAS · → / A / ENTER ENTRAR</span>
+                  <span id="console-control-hints-games" hidden>↑ ↓ JOGOS · ← / B VOLTAR · A / ENTER CONFIRMAR</span>
+                </div>
+              </div>
+              <div class="console-menu-drawer" id="console-menu-drawer" hidden>
+                <button type="button" data-nav="library">Biblioteca</button>
+                <button type="button" data-nav="platforms">Plataformas</button>
+                <button type="button" data-nav="sessions">Sessões</button>
+                <button type="button" data-nav="settings">Configurações</button>
+              </div>
+              <div class="console-games-drawer" id="console-games-drawer" hidden></div>
+              <div class="console-launch-host" id="console-launch-host"></div>
+            </section>
+          </section>
+
+          <section class="hero-panel">
+            <div class="hero-art" aria-hidden="true">
+              <div class="art-grid"></div>
+              <div class="art-sun"></div>
+              <div class="art-ring art-ring-one"></div>
+              <div class="art-ring art-ring-two"></div>
+              <div class="art-scanline"></div>
+              <div class="art-coordinates">UGEE / CORE / 001</div>
+              <div class="art-corner art-corner-top"></div>
+              <div class="art-corner art-corner-bottom"></div>
+            </div>
+
+            <div class="hero-content">
+              <div class="eyebrow"><span class="eyebrow-line"></span><span id="hero-eyebrow">AMBIENTE DE JOGOS</span></div>
+              <p class="hero-kicker" id="hero-kicker">SEU ACERVO, SOB SEU CONTROLE</p>
+              <h1 id="selected-platform-name">Bem-vindo ao <em>UGEE</em></h1>
+              <p class="hero-description" id="selected-platform-description">
+                Carregue as configurações da sua instalação para importar o catálogo real de plataformas.
+                O núcleo Rust continuará responsável pelos dados e pelas operações.
+              </p>
+              <div class="hero-meta" id="selected-platform-meta">
+                <span class="meta-chip">NÚCLEO RUST</span>
+                <span class="meta-chip">CATÁLOGO NÃO CARREGADO</span>
+              </div>
+            </div>
+
+            <div class="hero-bottom">
+              <div>
+                <span class="hero-bottom-label">PLATAFORMA SELECIONADA</span>
+                <strong id="selected-platform-id">—</strong>
+              </div>
+              <div class="hero-bottom-divider"></div>
+              <div>
+                <span class="hero-bottom-label">EMULADORES</span>
+                <strong id="selected-emulator-count">—</strong>
+              </div>
+              <div class="hero-bottom-divider"></div>
+              <div>
+                <span class="hero-bottom-label">EXTENSÕES</span>
+                <strong id="selected-extension-count">—</strong>
+              </div>
+            </div>
+          </section>
+
+          <section class="catalog-setup" id="catalog-setup" aria-labelledby="setup-title">
+            <div class="section-heading">
+              <div>
+                <span class="section-overline">INSTALAÇÃO E CATÁLOGO</span>
+                <h2 id="setup-title">Configurações da instalação</h2>
+              </div>
+              <span class="setup-state" id="catalog-state">AGUARDANDO ARQUIVOS</span>
+            </div>
+
+            <p class="setup-description">
+              O UGEE procura automaticamente os arquivos em <code>config\es_systems.cfg</code>
+              e <code>config\es_settings.cfg</code>, dentro da pasta raiz configurada.
+              A seleção manual fica disponível como alternativa.
+            </p>
+
+            <div class="installation-root-control">
+              <div class="installation-root-heading">
+                <label for="root-directory-input">PASTA RAIZ DO UGEE</label>
+                <span id="installation-source">LOCALIZANDO INSTALAÇÃO...</span>
+              </div>
+              <div class="installation-root-inputs">
+                <input
+                  id="root-directory-input"
+                  type="text"
+                  spellcheck="false"
+                  placeholder="D:\Github\UGEE"
+                  aria-label="Pasta raiz que contém config e roms"
+                />
+                <button class="secondary-button" id="browse-root-directory" type="button">Procurar pasta</button>
+                <button class="secondary-button" id="save-root-directory" type="button">Salvar destino</button>
+              </div>
+              <p class="installation-root-hint" id="installation-path-hint">
+                Estrutura esperada: config\es_systems.cfg, config\es_settings.cfg e ROMs em roms\[plataforma] (gamelist.xml opcional)
+              </p>
+            </div>
+
+            <div class="file-selectors">
+              <div class="file-selector">
+                <div class="file-icon" aria-hidden="true">CFG</div>
+                <div class="file-copy">
+                  <strong>es_systems.cfg</strong>
+                  <span id="systems-path">Nenhum arquivo selecionado</span>
+                </div>
+                <button class="secondary-button" id="choose-systems" type="button">Selecionar</button>
+              </div>
+
+              <div class="file-selector">
+                <div class="file-icon" aria-hidden="true">CFG</div>
+                <div class="file-copy">
+                  <strong>es_settings.cfg</strong>
+                  <span id="settings-path">Nenhum arquivo selecionado</span>
+                </div>
+                <button class="secondary-button" id="choose-settings" type="button">Selecionar</button>
+              </div>
+            </div>
+
+            <div class="setup-actions">
+              <p class="setup-feedback" id="setup-feedback" role="status" aria-live="polite">
+                Os arquivos são lidos pelo núcleo Rust. As configurações sensíveis não são exibidas na interface.
+              </p>
+              <button class="primary-button" id="load-catalog" type="button" disabled>
+                <span>Atualizar catálogo</span><span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="game-library-panel" id="game-library-panel" aria-labelledby="game-library-title">
+            <header class="game-library-heading">
+              <div>
+                <span class="section-overline">CATÁLOGO POR PLATAFORMA</span>
+                <h2 id="game-library-title">Biblioteca de jogos</h2>
+              </div>
+              <span class="setup-state" id="game-library-state">SEM CATÁLOGO</span>
+            </header>
+
+            <div class="game-source-controls">
+              <div class="game-source-file">
+                <div class="game-source-copy">
+                  <span class="game-source-platform" id="game-platform-label">Aguardando catálogo de plataformas</span>
+                  <span class="game-source-path" id="gamelist-path">Importe as configurações para habilitar a biblioteca.</span>
+                </div>
+                <button class="secondary-button" id="choose-gamelist" type="button" disabled>
+                  Selecionar gamelist.xml
+                </button>
+              </div>
+
+              <div class="game-search-controls">
+                <input id="game-search" type="search" placeholder="Pesquisar nome, gênero, caminho..." disabled />
+                <button class="secondary-button" id="search-games" type="button" disabled>Pesquisar</button>
+                <button class="secondary-button clear-search-button" id="clear-game-search" type="button" disabled>Limpar</button>
+              </div>
+              <div class="game-filter-controls" role="group" aria-label="Filtro de biblioteca">
+                <button class="filter-chip active" type="button" data-game-filter="all">Todos</button>
+                <button class="filter-chip" type="button" data-game-filter="favorites">Favoritos</button>
+                <button class="filter-chip" type="button" data-game-filter="recent">Recentes</button>
+              </div>
+            </div>
+
+            <p class="game-library-note">
+O UGEE examina os arquivos ROM em <code>roms\[pasta da plataforma]</code>. A <code>gamelist.xml</code> é opcional e serve para complementar nomes, descrições e mídias.
+              A seleção manual continua disponível. O XML precisa ter raiz <code>&lt;gameList&gt;</code>.
+            </p>
+
+            <p class="game-library-feedback" id="game-library-feedback" role="status" aria-live="polite">
+              Ao entrar em uma plataforma, o núcleo Rust examinará os arquivos ROM físicos. A gamelist.xml apenas complementa os metadados e as mídias.
+            </p>
+
+            <div class="game-browser">
+              <section class="game-list-panel" aria-label="Lista de jogos">
+                <header class="game-list-heading">
+                  <div>
+                    <span class="section-overline">ENTRADAS ENCONTRADAS</span>
+                    <strong id="game-count">00</strong>
+                  </div>
+                  <span class="game-page-label" id="game-page-label">PÁGINA —</span>
+                </header>
+                <div class="game-list" id="game-list">
+                  <div class="game-list-empty">
+                    <span class="game-empty-marker">—</span>
+                    <strong>Biblioteca sem jogos</strong>
+                    <span>Selecione uma plataforma. O UGEE verificará os arquivos ROM físicos; a gamelist.xml é opcional.</span>
+                  </div>
+                </div>
+                <footer class="game-pagination">
+                  <button class="secondary-button" id="previous-game-page" type="button" disabled>Anterior</button>
+                  <button class="secondary-button" id="next-game-page" type="button" disabled>Próxima</button>
+                </footer>
+              </section>
+
+              <section class="game-details-panel" aria-label="Detalhes do jogo">
+                <div class="game-details-empty" id="game-details-empty">
+                  <div class="game-detail-empty-mark">＋</div>
+                  <strong>Nenhum jogo selecionado</strong>
+                  <span>Os metadados e as mídias aparecerão aqui.</span>
+                </div>
+
+                <div class="game-details-content" id="game-details-content" hidden>
+                  <div class="game-detail-top">
+                    <div class="game-cover-frame">
+                      <img id="game-cover" alt="" hidden />
+                      <div class="game-cover-placeholder" id="game-cover-placeholder">
+                        <span>UGEE</span>
+                        <small>SEM ARTE DISPONÍVEL</small>
+                      </div>
+                    </div>
+                    <div class="game-detail-heading">
+                      <span class="game-detail-kind" id="game-detail-kind">JOGO</span>
+                      <h3 id="game-detail-title">—</h3>
+                      <p class="game-detail-path" id="game-detail-path">—</p>
+                      <p class="game-description" id="game-description">—</p>
+                    </div>
+                  </div>
+
+                  <div class="game-detail-metadata" id="game-detail-metadata"></div>
+                  <div class="game-detail-actions">
+                    <button class="secondary-button favorite-toggle" id="toggle-favorite" type="button" hidden>Adicionar aos favoritos</button>
+                  </div>
+                  <div class="game-media-status" id="game-media-status"></div>
+                  <video class="game-video-preview" id="game-video" playsinline preload="metadata" controlslist="nodownload noplaybackrate noremoteplayback" disablepictureinpicture tabindex="-1" hidden>
+                    Seu navegador não oferece suporte à reprodução deste vídeo.
+                  </video>
+
+                  <section class="launch-panel" id="launch-panel" aria-labelledby="launch-panel-title" hidden>
+                    <header class="launch-panel-heading">
+                      <div>
+                        <span class="section-overline">PRÓXIMA AÇÃO</span>
+                        <h4 id="launch-panel-title">Preparar execução</h4>
+                      </div>
+                      <span class="setup-state">SEM PROCESSO INICIADO</span>
+                    </header>
+
+                    <div class="launch-selectors">
+                      <label>
+                        <span>EMULADOR</span>
+                        <select id="launch-emulator" aria-label="Emulador"></select>
+                      </label>
+                      <label>
+                        <span>NÚCLEO</span>
+                        <select id="launch-core" aria-label="Núcleo"></select>
+                      </label>
+                      <button class="primary-button" id="prepare-launch" type="button" disabled>
+                        <span>Preparar plano</span><span class="button-arrow" aria-hidden="true">↗</span>
+                      </button>
+                    </div>
+
+                    <div class="launch-plan" id="launch-plan" hidden>
+                      <div class="launch-plan-status">
+                        <span>VALIDAÇÃO DO NÚCLEO RUST</span>
+                        <strong id="launch-plan-readiness">—</strong>
+                      </div>
+                      <p class="launch-plan-note">
+                        Revise as vinculações. O comando final será preparado sem shell e só será executado após sua confirmação.
+                      </p>
+                      <div class="launch-plan-bindings" id="launch-plan-bindings"></div>
+                      <div class="launch-plan-warnings" id="launch-plan-warnings"></div>
+                      <label class="runtime-bindings-field">
+                        <span>VINCULAÇÕES ADICIONAIS (JSON, OPCIONAL)</span>
+                        <textarea id="runtime-bindings" rows="3" spellcheck="false" placeholder='{"HOME":"C:\\Users\\SeuUsuario","CONTROLLERSCONFIG":"D:\\Controles\\controle.cfg"}'></textarea>
+                      </label>
+                      <div class="execution-actions">
+                        <button class="secondary-button" id="prepare-execution" type="button">Preparar comando final</button>
+                        <button class="primary-button" id="start-game" type="button" disabled hidden>Iniciar jogo</button>
+                      </div>
+                      <div class="prepared-command-panel" id="prepared-command-panel" hidden>
+                        <span class="section-overline">COMANDO E ARGUMENTOS SEPARADOS</span>
+                        <pre id="prepared-command"></pre>
+                        <p>O UGEE iniciará este executável diretamente, sem CMD, PowerShell ou shell intermediário.</p>
+                      </div>
+                      <details class="launch-template-details">
+                        <summary>Ver template de comando original</summary>
+                        <pre id="launch-command-template"></pre>
+                      </details>
+                    </div>
+                  </section>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="input-panel" id="input-panel" aria-labelledby="input-panel-title">
+            <header class="section-heading">
+              <div>
+                <span class="section-overline">NAVEGAÇÃO E CONTROLES</span>
+                <h2 id="input-panel-title">Controles</h2>
+              </div>
+              <span class="setup-state" id="input-device-status">TECLADO DISPONÍVEL</span>
+            </header>
+            <div class="input-panel-content">
+              <label class="input-profile-field">
+                <span>PERFIL DA PLATAFORMA</span>
+                <select id="input-profile-select" disabled>
+                  <option value="">Nenhum perfil configurado</option>
+                </select>
+              </label>
+              <p id="input-profile-hint">
+                O perfil é carregado conforme a plataforma selecionada. Perfis específicos têm prioridade; quando não houver, o UGEE usa o perfil padrão. Setas e Enter também funcionam como navegação básica.
+              </p>
+              <div class="input-shortcuts">
+                <span>↑ ↓ Navegar</span>
+                <span>Enter / A Selecionar</span>
+                <span>Esc / B Voltar</span>
+                <span>Start Preparar jogo</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="sessions-panel" id="sessions-panel" aria-labelledby="sessions-panel-title">
+            <header class="section-heading">
+              <div>
+                <span class="section-overline">PROCESSOS GERENCIADOS PELO RUST</span>
+                <h2 id="sessions-panel-title">Sessões de jogos</h2>
+              </div>
+              <span class="setup-state" id="sessions-count">0 ATIVAS</span>
+            </header>
+            <div class="sessions-list" id="sessions-list">
+              <div class="sessions-empty">Nenhum jogo iniciado nesta sessão do UGEE.</div>
+            </div>
+          </section>
+
+          <footer class="main-footer">
+            <span>UGEE DESKTOP <span id="footer-version">0.1.0</span></span>
+            <span>INTERFACE TYPE SCRIPT · MOTOR RUST</span>
+          </footer>
+        </section>
+
+        <aside class="platform-rail" id="platform-rail" aria-label="Plataformas encontradas em roms">
+          <div class="rail-header">
+            <div>
+              <span class="section-overline">SEU ACERVO</span>
+              <h2>Plataformas</h2>
+            </div>
+            <span class="platform-total" id="platform-total">00</span>
+          </div>
+
+          <div class="rail-summary">
+            <span class="rail-summary-dot"></span>
+            <span id="rail-summary-text">Catálogo ainda não importado</span>
+          </div>
+
+          <div class="platform-list carousel-host system-carousel" id="platform-list">
+            <div class="empty-platforms">
+              <div class="empty-symbol" aria-hidden="true">＋</div>
+              <strong>Seleção de plataformas</strong>
+              <span>Os sistemas disponíveis serão carregados a partir das pastas em roms.</span>
+            </div>
+          </div>
+
+          <div class="rail-footer">
+            <span class="rail-footer-line"></span>
+            <span>SELEÇÃO DE SISTEMA</span>
+          </div>
+        </aside>
+      </main>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

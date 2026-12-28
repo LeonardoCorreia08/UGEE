@@ -1,0 +1,5 @@
+# Artefatos locais gerados pelo backend de remasterização e pelos perfis por jogo.
+/remaster-jobs/
+/remasters/
+/hd-packages/
+/graphics-profiles/

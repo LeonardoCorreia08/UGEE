@@ -1,0 +1,68 @@
+{
+  "game": "Enduro",
+  "platform": "Atari 2600",
+  "collision_authority": "Stella original; proxy only remaps visible sprite bounds",
+  "mapping": {
+    "horizontal": "source width * 4 exactly; no extra padding",
+    "vertical": "source bounding edges projected to the remaster playfield",
+    "sprite_size": "original source bounding box projected to output; no +4 source-pixel expansion"
+  },
+  "fixtures": [
+    {
+      "case": "SEM CONTATO: posições detectadas pelo Stella",
+      "rival_yellow_output_bounds": [
+        194,
+        719,
+        258,
+        756
+      ],
+      "player_output_bounds": [
+        366,
+        705,
+        430,
+        742
+      ],
+      "source_player_bounds": [
+        85,
+        173,
+        101,
+        184
+      ]
+    },
+    {
+      "case": "APROXIMAÇÃO: adversário deslocado no frame original",
+      "rival_yellow_output_bounds": [
+        338,
+        719,
+        402,
+        756
+      ],
+      "player_output_bounds": [
+        374,
+        705,
+        430,
+        742
+      ],
+      "source_player_bounds": [
+        87,
+        173,
+        101,
+        184
+      ]
+    }
+  ],
+  "test_results": {
+    "python_unittest": {
+      "passed": 20,
+      "failed": 0
+    },
+    "ctest": {
+      "passed": 8,
+      "failed": 0
+    },
+    "clean_cmake_native_build": true,
+    "msvc_windows": "not_run_in_this_environment",
+    "production_stella_interactive": "requires_user_confirmation"
+  },
+  "collision_contract": "The Stella core retains collision authority. The proxy aligns rendered player/rival sprite bounds to source-frame vehicle bounds and adds no visual padding."
+}

@@ -1,0 +1,7 @@
+# UGEE Aprimorado HD — apresenta os pixels originais com Sharp Bilinear.
+shaders = 1
+shader0 = "../../../RetroArch/shaders/shaders_slang/pixel-art-scaling/shaders/sharp-bilinear.slang"
+filter_linear0 = true
+scale_type0 = viewport
+SHARP_BILINEAR_PRE_SCALE = 4.0
+AUTO_PRESCALE = 1.0

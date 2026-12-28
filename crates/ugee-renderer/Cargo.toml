@@ -7,6 +7,7 @@ description = "Motor gráfico multiplataforma do UGEE baseado em wgpu e WGSL"
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
 wgpu.workspace = true
 bytemuck = { version = "1.23", features = ["derive"] }
 
@@ -29,6 +30,14 @@ path = "../../teste/rust/crates/ugee-renderer/shader_library.rs"
 [[test]]
 name = "visual_profiles"
 path = "../../teste/rust/crates/ugee-renderer/visual_profiles.rs"
+
+[[test]]
+name = "sprite_atlas"
+path = "../../teste/rust/crates/ugee-renderer/sprite_atlas.rs"
+
+[[test]]
+name = "sprite_shader"
+path = "../../teste/rust/crates/ugee-renderer/sprite_shader.rs"
 
 [[example]]
 name = "gpu_diagnostics"

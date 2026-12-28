@@ -1,0 +1,25 @@
+# UGEE CRT Clássico — imagem original com scanlines/máscara sutis.
+shaders = 1
+shader0 = "../../../RetroArch/shaders/shaders_slang/crt/shaders/crt-easymode.slang"
+filter_linear0 = false
+wrap_mode0 = clamp_to_edge
+scale_type0 = viewport
+scale_x0 = 1.0
+scale_y0 = 1.0
+SHARPNESS_H = 0.70
+SHARPNESS_V = 1.0
+MASK_STRENGTH = 0.08
+MASK_DOT_WIDTH = 1.0
+MASK_DOT_HEIGHT = 1.0
+MASK_STAGGER = 0.0
+MASK_SIZE = 1.0
+SCANLINE_STRENGTH = 0.16
+SCANLINE_BEAM_WIDTH_MIN = 1.5
+SCANLINE_BEAM_WIDTH_MAX = 1.5
+SCANLINE_BRIGHT_MIN = 0.35
+SCANLINE_BRIGHT_MAX = 0.65
+SCANLINE_CUTOFF = 1000.0
+GAMMA_INPUT = 2.0
+GAMMA_OUTPUT = 2.0
+BRIGHT_BOOST = 1.03
+DILATION = 0.0

@@ -1,0 +1,29 @@
+{
+  "format": "ugee-scene-layers",
+  "formatVersion": 1,
+  "game": "enduro",
+  "platform": "atari2600",
+  "layers": [
+    {
+      "id": "enduro-track-background",
+      "path": "layers/environment/enduro-track-background.png",
+      "role": "environment-background",
+      "blend": "replace-game-view",
+      "parallax": true
+    },
+    {
+      "id": "enduro-hud-panel",
+      "path": "layers/ui/enduro-hud-panel.png",
+      "role": "hud-frame",
+      "blend": "alpha",
+      "dynamicFields": [
+        "score",
+        "speed",
+        "gear",
+        "time",
+        "stage"
+      ]
+    }
+  ],
+  "notes": "HUD panel contains no fixed score or text; dynamic values remain drawn by the runtime."
+}

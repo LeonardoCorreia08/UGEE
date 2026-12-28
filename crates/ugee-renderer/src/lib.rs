@@ -2,8 +2,9 @@
 //!
 //! O crate reúne inicialização da GPU, ciclo de frames, shaders WGSL,
 //! geometria, texturas, render targets, composição, pós-processamento,
-//! escalonamento e apresentação em uma `wgpu::Surface` fornecida pela camada
-//! de janela. O núcleo não depende de winit, Tauri ou de um toolkit específico.
+//! escalonamento, atlas de sprites e apresentação em uma `wgpu::Surface`
+//! fornecida pela camada de janela. O núcleo não depende de winit, Tauri ou
+//! de um toolkit específico.
 
 mod capabilities;
 mod compositor;
@@ -19,6 +20,8 @@ mod profiles;
 mod render_target;
 mod scaling;
 mod shader;
+mod sprite;
+mod sprite_render;
 mod texture;
 
 pub use capabilities::{GpuAdapterInfo, GpuCapabilities};
@@ -35,6 +38,8 @@ pub use profiles::{VisualProfile, VisualProfilePreset};
 pub use render_target::{GpuRenderTarget, RenderTargetConfig};
 pub use scaling::{PixelViewport, ScaleMode, calculate_viewport};
 pub use shader::{ShaderLibrary, ShaderSourceKind};
+pub use sprite::{SpriteAtlasError, SpriteAtlasManifest, SpriteFrame};
+pub use sprite_render::{GpuSpriteAtlas, GpuSpriteRenderer, SpriteDrawCommand};
 pub use texture::{GpuTexture, TextureCache, TextureFilter};
 
 /// API `wgpu` reexportada para manter uma única versão em aplicações clientes.

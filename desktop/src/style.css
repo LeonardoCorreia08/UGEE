@@ -4766,3 +4766,47 @@ body { font-size: 15px; }
   opacity: 0 !important;
   visibility: hidden !important;
 }
+
+/* Perfil grÃ¡fico e progresso do remaster automÃ¡tico. */
+.visual-remaster-control {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(260px, 1.5fr);
+  gap: 14px;
+  align-items: end;
+  margin: 14px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(83, 151, 215, 0.24);
+  border-radius: 12px;
+  background: rgba(9, 18, 31, 0.72);
+}
+.visual-remaster-control label { display: grid; gap: 7px; }
+.visual-remaster-control label > span {
+  color: var(--muted, #9aa8b7);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.visual-remaster-control select {
+  min-height: 42px;
+  width: 100%;
+  color: var(--text, #f2f5f8);
+  background: rgba(18, 28, 43, .98);
+  border: 1px solid rgba(89, 161, 224, .42);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.visual-remaster-control p {
+  margin: 0;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  color: var(--muted, #9aa8b7);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.visual-remaster-control p[data-state="running"] { color: #f3c56b; }
+.visual-remaster-control p[data-state="ready"] { color: #82d7a5; }
+.visual-remaster-control p[data-state="error"] { color: #ef8585; }
+@media (max-width: 760px) {
+  .visual-remaster-control { grid-template-columns: 1fr; }
+}

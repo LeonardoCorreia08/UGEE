@@ -1,0 +1,79 @@
+{
+  "feature": "Enduro Atari 2600 — movimento em três faixas",
+  "result": "passed",
+  "behavior": {
+    "lanes": [
+      "left",
+      "center",
+      "right"
+    ],
+    "lane_dividers": 2,
+    "lane_change": "one lane per directional press; smoothstep over 10 video frames",
+    "pose_during_change": "rear three-quarter sprite matching movement direction",
+    "pose_after_change": "straight rear-facing sprite; selected lane remains active",
+    "held_direction": "does not repeat lane changes until released and pressed again",
+    "grounding": "player sprite bottom aligned to final road scanline; HUD starts on next scanline",
+    "road_horizon": "starts at y=420, first grass scanline in scene-base; does not cover sky or mountains",
+    "ground_plane": "grass stays level; road surface begins on grass horizon and remains on the same ground plane",
+    "keyboard_controls": {
+      "accelerate": "Z (RetroPad B)",
+      "lane_left": "Left Arrow (one lane per press)",
+      "lane_right": "Right Arrow (one lane per press)",
+      "controller": "D-pad left/right or left analog X"
+    }
+  },
+  "tests": {
+    "python": {
+      "passed": 15,
+      "failed": 0,
+      "suite": "teste/python/test_proxy_live.py"
+    },
+    "native_ctest": {
+      "passed": 8,
+      "failed": 0,
+      "suite": "ugee_stella_proxy_callback; keyboard callback; direct keyboard poll; mapped RetroPad input"
+    },
+    "cmake_build": "passed",
+    "compiler": "GCC 14.2.0 / C++17",
+    "checks": [
+      "callback oficial RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK registrado no frontend Libretro",
+      "KEYDOWN/KEYUP da seta esquerda chega ao Stella como RetroPad LEFT e move uma faixa",
+      "KEYDOWN/KEYUP da seta direita chega ao Stella como RetroPad RIGHT e move uma faixa",
+      "KEYDOWN/KEYUP de Z chega ao Stella como Fire/RetroPad B (acelerador)",
+      "direcional analógico e D-pad físico permanecem compatíveis",
+      "uma única troca por pressionamento; exige soltar antes de nova troca",
+      "pose retorna à vista traseira reta após a transição",
+      "pista começa no horizonte do gramado e rodas continuam apoiadas no asfalto",
+      "polling direto de RETRO_DEVICE_KEYBOARD detecta LEFT/RIGHT mesmo sem eventos do callback",
+      "polling direto de RETRO_DEVICE_JOYPAD detecta as setas já mapeadas no RetroArch",
+      "cada borda de pressionamento gera um pedido explícito de mudança de faixa",
+      "percurso sequencial centro → esquerda → centro → direita validado por centroides de sprite",
+      "segurar seta consultada por polling direto muda apenas uma faixa até soltar e pressionar novamente",
+      "script de inicialização força recompilação da DLL para impedir reutilização de proxy antigo"
+    ]
+  },
+  "not_verified": [
+    "MSVC compilation on the user Windows installation was not run in this environment.",
+    "The production Stella core and an interactive RetroArch session were not run; native tests use a Stella mock core and the captured Enduro frame."
+  ],
+  "artifact_policy": {
+    "game_specific_previews": "emuladores/atari2600/evolution/enduro/referencias/",
+    "no_new_root_directories": true,
+    "no_userdata_changes": true,
+    "build_behavior": "Start-Enduro-Evolucao.ps1 força recompilação apenas da DLL C++ da ponte; não compila Tauri/npm."
+  },
+  "keyboard_validation": {
+    "method": "Combinação do callback Libretro KEYDOWN/KEYUP, polling RETRO_DEVICE_KEYBOARD e polling do D-pad RETRO_DEVICE_JOYPAD diretamente do frontend; pedidos de faixa são consumidos pelo compositor.",
+    "left_arrow": "left=1 right=0; lane center shifts left",
+    "right_arrow": "left=0 right=1; lane center shifts right",
+    "z": "fire=1; Enduro accelerator receives RetroPad B",
+    "previous_test_correction": "the earlier keyboard-labeled test only simulated D-pad return values; it has been replaced by actual keyboard callback events",
+    "fallbacks": {
+      "keyboard_state_poll": "verificado sem disparar eventos do callback",
+      "retroarch_mapped_joypad": "verificado com setas mapeadas para RetroPad LEFT/RIGHT",
+      "analog_x": "preservado e validado junto do mesmo mecanismo de faixa"
+    },
+    "sequential_lane_path": "centro → esquerda → centro → direita",
+    "held_arrow": "um único movimento por pressionamento; estado estável enquanto a tecla permanece segurada"
+  }
+}
