@@ -20,7 +20,10 @@ OUTPUT_SIZE = (912, 640)
 ROAD_HORIZON_Y = 420
 
 
-def write_frame(image: Image.Image, path: Path, curve: int, rival_dx: int = 0, rival_dy: int = 0) -> None:
+def write_frame(
+    image: Image.Image, path: Path, curve: int, rival_dx: int = 0, rival_dy: int = 0,
+    offroad_rival: bool = False, unknown_rival: bool = False,
+) -> None:
     a = np.asarray(image.convert("RGB")).copy()
     height, width, _ = a.shape
     if rival_dx or rival_dy:
@@ -32,6 +35,20 @@ def write_frame(image: Image.Image, path: Path, curve: int, rival_dx: int = 0, r
             nx, ny = x + rival_dx, y + rival_dy
             if 0 <= nx < width and 0 <= ny < height:
                 a[ny, nx] = rival_color
+    if offroad_rival:
+        # Mancha amarela com área/tamanho de candidato a carro, mas claramente
+        # fora da pista: deve ser descartada pelo filtro espacial do proxy.
+        a[160:164, 1:7] = np.array([153, 153, 32], dtype=np.uint8)
+    if unknown_rival:
+        # Veículo sintético com paleta fora das quatro cores RGB calibradas.
+        y = min(height - 6, int(height * 0.70))
+        row = a[y]
+        neutral = (np.ptp(row.astype(np.int16), axis=1) < 8) & (row[:, 0] >= 48) & (row[:, 0] <= 145)
+        road_x = np.where(neutral)[0]
+        if len(road_x) >= 16:
+            center = int((road_x.min() + road_x.max()) // 2)
+            x0 = max(int(road_x.min()) + 4, min(int(road_x.max()) - 7, center + 8))
+            a[y - 2:y + 3, x0:x0 + 6] = np.array([35, 210, 220], dtype=np.uint8)
     # Simula somente a curvatura das bordas da pista para testar a detecção do traçado.
     for y in range(88, min(188, height)):
         progress = (y - 88) / (188 - 88)
@@ -92,12 +109,16 @@ class LiveProxyCallbackTests(unittest.TestCase):
     def run_sequence(
         self, curve: int, steering_values: list[int], input_mode: str = "analog",
         key_sequence: list[str] | None = None, rival_dx: int = 0, rival_dy: int = 0,
+        offroad_rival: bool = False, unknown_rival: bool = False,
     ) -> list[np.ndarray]:
         with tempfile.TemporaryDirectory(prefix="ugee-proxy-case-") as td:
             work = Path(td)
             source = work / "frame.xrgb"
             output_dir = work / "frames"
-            write_frame(Image.open(CAPTURE), source, curve, rival_dx=rival_dx, rival_dy=rival_dy)
+            write_frame(
+                Image.open(CAPTURE), source, curve, rival_dx=rival_dx, rival_dy=rival_dy,
+                offroad_rival=offroad_rival, unknown_rival=unknown_rival,
+            )
             env = os.environ.copy()
             env["UGEE_ENDURO_ASSETS"] = str(ASSETS)
             env["UGEE_ENDURO_DEBUG_COLLISION"] = "1"
@@ -165,44 +186,40 @@ class LiveProxyCallbackTests(unittest.TestCase):
         self.assertGreater(int(image[ROAD_HORIZON_Y, 320, 2]), int(image[ROAD_HORIZON_Y, 320, 1]))
         self.assertGreater(int(scene[ROAD_HORIZON_Y, 320, 1]), int(scene[ROAD_HORIZON_Y, 320, 2]))
 
-    def test_keyboard_arrows_are_real_key_events_and_change_lanes(self) -> None:
+    def test_keyboard_arrows_are_forwarded_without_visual_hitbox_desync(self) -> None:
         center = self.run_sequence(0, [0] * 12, input_mode="keyboard", key_sequence=["none"] * 12)[-1]
         left = self.run_sequence(0, [0] * 12, input_mode="keyboard", key_sequence=["none"] + ["left"] * 11)[-1]
         right = self.run_sequence(0, [0] * 12, input_mode="keyboard", key_sequence=["none"] + ["right"] * 11)[-1]
         x_center = self.player_blue_centroid(center)
-        x_left = self.player_blue_centroid(left)
-        x_right = self.player_blue_centroid(right)
-        self.assertLess(x_left, x_center - 35.0, (x_left, x_center, x_right))
-        self.assertGreater(x_right, x_center + 35.0, (x_left, x_center, x_right))
-
-    def test_keyboard_state_poll_fallback_moves_player_without_callback_events(self) -> None:
+        self.assertAlmostEqual(self.player_blue_centroid(left), x_center, delta=4.0)
+        self.assertAlmostEqual(self.player_blue_centroid(right), x_center, delta=4.0)
+        self.assertIn("player_authority=stella_source_x", self.last_proxy_log)
+    def test_keyboard_state_poll_fallback_does_not_move_only_the_overlay(self) -> None:
         center = self.run_sequence(0, [0] * 12, input_mode="keyboard_poll", key_sequence=["none"] * 12)[-1]
         left = self.run_sequence(0, [0] * 12, input_mode="keyboard_poll", key_sequence=["none"] + ["left"] * 11)[-1]
         right = self.run_sequence(0, [0] * 12, input_mode="keyboard_poll", key_sequence=["none"] + ["right"] * 11)[-1]
         x_center = self.player_blue_centroid(center)
-        x_left = self.player_blue_centroid(left)
-        x_right = self.player_blue_centroid(right)
-        self.assertLess(x_left, x_center - 35.0, (x_left, x_center, x_right))
-        self.assertGreater(x_right, x_center + 35.0, (x_left, x_center, x_right))
-
-    def test_holding_polled_keyboard_arrow_generates_one_lane_request_and_tracks_core_motion(self) -> None:
+        self.assertAlmostEqual(self.player_blue_centroid(left), x_center, delta=4.0)
+        self.assertAlmostEqual(self.player_blue_centroid(right), x_center, delta=4.0)
+        self.assertIn("player_authority=stella_source_x", self.last_proxy_log)
+    def test_holding_polled_keyboard_arrow_generates_one_lane_request_and_feedback(self) -> None:
+        # O mock mantém o frame Stella estático; por isso a imagem não pode se
+        # deslocar artificialmente. O log deve, porém, mostrar que LEFT segue
+        # aplicado até o X real alcançar o centro da faixa esquerda.
         frames = self.run_sequence(0, [0] * 24, input_mode="keyboard_poll", key_sequence=["left"] * 24)
         centers = [self.player_blue_centroid(frame) for frame in frames]
-        self.assertTrue(all(a >= b for a, b in zip(centers, centers[1:])), centers)
-        self.assertLess(centers[-1], centers[0] - 70.0, centers)
+        self.assertTrue(all(abs(value - centers[0]) <= 4.0 for value in centers), centers)
         self.assertEqual(self.last_proxy_log.count("Mudança de faixa solicitada"), 1, self.last_proxy_log)
-        self.assertIn("Manobra concluída; monoposto voltou à pose traseira reta", self.last_proxy_log)
-
-    def test_retroarch_mapped_arrow_keys_move_player_without_keyboard_callback(self) -> None:
+        self.assertRegex(self.last_proxy_log, r"lane_controller lane=ESQUERDA target=-1 .*?drive=LEFT")
+        self.assertTrue(any("left=1" in line for line in self.last_input_report), self.last_input_report)
+    def test_retroarch_mapped_arrow_keys_do_not_desync_visual_player(self) -> None:
         center = self.run_sequence(0, [0] * 12, input_mode="mapped_joypad", key_sequence=["none"] * 12)[-1]
         left = self.run_sequence(0, [0] * 12, input_mode="mapped_joypad", key_sequence=["none"] + ["left"] * 11)[-1]
         right = self.run_sequence(0, [0] * 12, input_mode="mapped_joypad", key_sequence=["none"] + ["right"] * 11)[-1]
         x_center = self.player_blue_centroid(center)
-        x_left = self.player_blue_centroid(left)
-        x_right = self.player_blue_centroid(right)
-        self.assertLess(x_left, x_center - 35.0, (x_left, x_center, x_right))
-        self.assertGreater(x_right, x_center + 35.0, (x_left, x_center, x_right))
-
+        self.assertAlmostEqual(self.player_blue_centroid(left), x_center, delta=4.0)
+        self.assertAlmostEqual(self.player_blue_centroid(right), x_center, delta=4.0)
+        self.assertIn("player_authority=stella_source_x", self.last_proxy_log)
     def test_keyboard_z_reaches_enduro_fire_accelerator(self) -> None:
         self.run_sequence(0, [0], input_mode="keyboard", key_sequence=["z"])
         self.assertTrue(self.last_input_report, "O mock Stella não registrou leituras de controle.")
@@ -237,52 +254,68 @@ class LiveProxyCallbackTests(unittest.TestCase):
         self.assertTrue(any(190 < x < 275 for x in centers), centers)
         self.assertTrue(any(365 < x < 450 for x in centers), centers)
 
-    def test_lane_change_moves_the_original_stella_player_and_returns_to_straight_pose(self) -> None:
-        # Um único toque gera um pulso de direção no Stella; a imagem usa a posição
-        # real do carro no frame, não uma posição visual independente.
+    def test_lane_change_does_not_invent_position_before_stella_moves_hitbox(self) -> None:
         frames = self.run_sequence(0, [0, 0, -22000] + [0] * 22)
-        initial = self.player_blue_centroid(frames[1])
-        during = self.player_blue_centroid(frames[6])
-        settled = self.player_blue_centroid(frames[-1])
-        self.assertLess(during, initial - 12.0, (initial, during, settled))
-        self.assertLess(settled, initial - 35.0, (initial, during, settled))
-        self.assertTrue(all(a >= b for a, b in zip(
-            [self.player_blue_centroid(frame) for frame in frames[2:]],
-            [self.player_blue_centroid(frame) for frame in frames[3:]],
-        )))
+        centers = [self.player_blue_centroid(frame) for frame in frames]
+        self.assertTrue(all(abs(value - centers[0]) <= 4.0 for value in centers), centers)
         self.assertEqual(self.last_proxy_log.count("Mudança de faixa solicitada"), 1, self.last_proxy_log)
-        self.assertIn("Manobra concluída; monoposto voltou à pose traseira reta", self.last_proxy_log)
-
-
-    def test_holding_direction_keeps_player_visual_synced_to_original_game_position(self) -> None:
+        self.assertIn("player_authority=stella_source_x", self.last_proxy_log)
+    def test_holding_direction_does_not_move_overlay_away_from_static_stella_hitbox(self) -> None:
         frames = self.run_sequence(0, [-22000] * 24)
         centers = [self.player_blue_centroid(frame) for frame in frames]
-        self.assertTrue(all(a >= b for a, b in zip(centers, centers[1:])), centers)
-        self.assertLess(centers[-1], centers[0] - 70.0, centers)
+        self.assertTrue(all(abs(value - centers[0]) <= 4.0 for value in centers), centers)
         self.assertEqual(self.last_proxy_log.count("Mudança de faixa solicitada"), 1, self.last_proxy_log)
-
-    def test_can_drive_center_left_center_right_using_frontend_key_polling(self) -> None:
-        # Pressiona esquerda, solta, volta ao centro, solta e avança à direita.
+    def test_control_sequence_does_not_fake_lanes_without_core_frame_motion(self) -> None:
         keys = ["none", "left"] + ["none"] * 10 + ["right"] + ["none"] * 10 + ["right"] + ["none"] * 10
         frames = self.run_sequence(0, [0] * len(keys), input_mode="keyboard_poll", key_sequence=keys)
-        center_start = self.player_blue_centroid(frames[0])
-        left_lane = self.player_blue_centroid(frames[11])
-        center_again = self.player_blue_centroid(frames[22])
-        right_lane = self.player_blue_centroid(frames[33])
-        self.assertLess(left_lane, center_start - 35.0, (center_start, left_lane, center_again, right_lane))
-        self.assertAlmostEqual(center_again, center_start, delta=6.0)
-        self.assertGreater(right_lane, center_start + 35.0, (center_start, left_lane, center_again, right_lane))
+        centers = [self.player_blue_centroid(frame) for frame in frames]
+        self.assertTrue(all(abs(value - centers[0]) <= 4.0 for value in centers), centers)
 
-    def test_player_can_use_left_center_and_right_lanes(self) -> None:
+    def test_all_three_lane_targets_are_reachable_left_center_right(self) -> None:
+        # Esquerda -> centro -> direita, soltando entre toques para manter uma
+        # troca discreta por comando e respeitar o movimento físico do Stella.
+        keys = (["none"] + ["left"] * 11 + ["none"] * 2 +
+                ["right"] * 11 + ["none"] * 2 + ["right"] * 11)
+        self.run_sequence(0, [0] * len(keys), input_mode="keyboard_poll", key_sequence=keys)
+        self.assertIn("target=-1", self.last_proxy_log, self.last_proxy_log)
+        self.assertIn("target=0", self.last_proxy_log, self.last_proxy_log)
+        self.assertIn("target=1", self.last_proxy_log, self.last_proxy_log)
+        self.assertRegex(self.last_proxy_log, r"lane_controller lane=ESQUERDA target=-1 .*?drive=LEFT")
+        self.assertRegex(self.last_proxy_log, r"lane_controller lane=CENTRAL target=0 .*?drive=NEUTRAL")
+        self.assertRegex(self.last_proxy_log, r"lane_controller lane=DIREITA target=1 .*?drive=RIGHT")
+
+    def test_three_lane_controller_computes_distinct_left_center_right_targets(self) -> None:
+        keys = (["none"] + ["left"] * 11 + ["none"] * 2 +
+                ["right"] * 11 + ["none"] * 2 + ["right"] * 11)
+        self.run_sequence(0, [0] * len(keys), input_mode="keyboard_poll", key_sequence=keys)
+        targets = re.findall(r"lane_controller lane=(?:ESQUERDA|CENTRAL|DIREITA) target=(-?\d+) current_x=\d+ target_x=(\d+)", self.last_proxy_log)
+        by_lane = {}
+        for lane, x in targets:
+            by_lane[int(lane)] = int(x)
+        self.assertEqual(set(by_lane), {-1, 0, 1}, self.last_proxy_log)
+        self.assertLess(by_lane[-1], by_lane[0], self.last_proxy_log)
+        self.assertLess(by_lane[0], by_lane[1], self.last_proxy_log)
+
+    def test_direct_right_to_left_direction_change_is_not_dropped(self) -> None:
+        # Trocar de direção sem um frame neutro deve produzir o comando esquerdo;
+        # manter a mesma tecla pressionada continua sem repetição automática.
+        keys = ["right"] * 12 + ["left"] * 12
+        self.run_sequence(0, [0] * len(keys), input_mode="keyboard_poll", key_sequence=keys)
+        requests = re.findall(r"Entrada de direção detectada no frontend: (ESQUERDA|DIREITA)", self.last_proxy_log)
+        self.assertEqual(requests, ["DIREITA", "ESQUERDA"], self.last_proxy_log)
+
+    def test_direct_left_to_right_direction_change_is_not_dropped(self) -> None:
+        keys = ["left"] * 12 + ["right"] * 12
+        self.run_sequence(0, [0] * len(keys), input_mode="keyboard_poll", key_sequence=keys)
+        requests = re.findall(r"Entrada de direção detectada no frontend: (ESQUERDA|DIREITA)", self.last_proxy_log)
+        self.assertEqual(requests, ["ESQUERDA", "DIREITA"], self.last_proxy_log)
+    def test_player_lane_visual_follows_only_the_position_in_stella_frame(self) -> None:
         center = self.run_sequence(0, [0, 0, 0])[-1]
         left = self.run_sequence(0, [0, -22000] + [0] * 11)[-1]
         right = self.run_sequence(0, [0, 22000] + [0] * 11)[-1]
-        x_left = self.player_blue_centroid(left)
         x_center = self.player_blue_centroid(center)
-        x_right = self.player_blue_centroid(right)
-        self.assertLess(x_left, x_center - 35.0, (x_left, x_center, x_right))
-        self.assertGreater(x_right, x_center + 35.0, (x_left, x_center, x_right))
-
+        self.assertAlmostEqual(self.player_blue_centroid(left), x_center, delta=4.0)
+        self.assertAlmostEqual(self.player_blue_centroid(right), x_center, delta=4.0)
     def test_player_sprite_uses_original_depth_and_stays_above_the_hud(self) -> None:
         image = self.run_case(0)
         # O carro original está próximo do fim do campo de jogo; sua versão HD
@@ -296,14 +329,13 @@ class LiveProxyCallbackTests(unittest.TestCase):
         self.assertLessEqual(int(ys.max()) + 650, 767)
         self.assertTrue(np.all((image[768:, :, 0] > 150) | (image[768:, :, 1] < 80)))
 
-    def test_player_sprite_tracks_the_original_stella_collision_position(self) -> None:
+    def test_player_sprite_stays_at_real_stella_x_when_source_frame_is_static(self) -> None:
         neutral = self.run_sequence(0, [0] * 1)[-1]
         steered = self.run_sequence(0, [-22000] * 10)[-1]
         neutral_x = self.player_blue_centroid(neutral)
         steered_x = self.player_blue_centroid(steered)
-        self.assertLess(steered_x, neutral_x - 45.0, (neutral_x, steered_x))
-        self.assertIn("Âncora do jogador sincronizada ao frame Stella", self.last_proxy_log)
-
+        self.assertAlmostEqual(steered_x, neutral_x, delta=4.0, msg=(neutral_x, steered_x))
+        self.assertIn("player_authority=stella_source_x", self.last_proxy_log)
     def test_rival_sprite_follows_original_collision_x_and_y(self) -> None:
         base = self.run_sequence(0, [0], rival_dx=0, rival_dy=0)[-1]
         moved = self.run_sequence(0, [0], rival_dx=8, rival_dy=4)[-1]
@@ -314,26 +346,68 @@ class LiveProxyCallbackTests(unittest.TestCase):
         self.assertLess(moved_y - base_y, 16.0, (base_y, moved_y))
 
 
-    def test_remastered_vehicle_boxes_use_exact_original_source_size(self) -> None:
+    def test_rival_sprite_starts_small_and_scales_against_player_depth(self) -> None:
         self.run_sequence(0, [0])
-        rival = re.search(r"collision_visual_box rival=yellow source_bounds=(\d+),(\d+),(\d+),(\d+).*?output_bounds=(\d+),(\d+),(\d+),(\d+).*?output_size=(\d+)x(\d+)", self.last_proxy_log)
+        rival = re.search(
+            r"collision_visual_box rival=yellow source_bounds=(\d+),(\d+),(\d+),(\d+).*?"
+            r"output_bounds=(\d+),(\d+),(\d+),(\d+).*?output_size=(\d+)x(\d+).*?"
+            r"scale_mode=depth_to_player_perspective.*?depth=([0-9.]+).*?"
+            r"perspective_factor=([0-9.]+).*?lane_width=(\d+).*?rival_sprite_aspect=([0-9.]+)",
+            self.last_proxy_log,
+        )
         player_source = re.search(r"collision_visual_box player source_bounds=(\d+),(\d+),(\d+),(\d+).*?source_size=(\d+)x(\d+)", self.last_proxy_log)
         player_output = re.search(r"collision_visual_box player output_bounds=(\d+),(\d+),(\d+),(\d+).*?output_size=(\d+)x(\d+)", self.last_proxy_log)
         self.assertIsNotNone(rival, self.last_proxy_log)
         self.assertIsNotNone(player_source, self.last_proxy_log)
         self.assertIsNotNone(player_output, self.last_proxy_log)
 
-        r = [int(value) for value in rival.groups()]
-        rival_source_width = r[2] - r[0]
-        self.assertEqual(r[8], rival_source_width * 4, self.last_proxy_log)
-        self.assertGreaterEqual(r[9], (r[3] - r[1]) * 3, self.last_proxy_log)
-        self.assertLessEqual(r[9], (r[3] - r[1]) * 4, self.last_proxy_log)
+        r = [int(value) for value in rival.groups()[:10]]
+        depth = float(rival.group(11))
+        factor = float(rival.group(12))
+        lane_width = int(rival.group(13))
+        sprite_aspect = float(rival.group(14))
+        expected_factor = 0.045 + 0.925 * (depth ** 1.72)
+        self.assertAlmostEqual(factor, expected_factor, delta=0.015, msg=self.last_proxy_log)
+        self.assertGreaterEqual(r[8], 7, self.last_proxy_log)
+        self.assertLessEqual(r[8], lane_width * 0.96 + 2, self.last_proxy_log)
+        self.assertAlmostEqual(r[9] / r[8], sprite_aspect, delta=0.08, msg=self.last_proxy_log)
 
-        ps = [int(value) for value in player_source.groups()]
         po = [int(value) for value in player_output.groups()]
-        self.assertEqual(po[4], (ps[2] - ps[0]) * 4, self.last_proxy_log)
-        self.assertGreaterEqual(po[5], (ps[3] - ps[1]) * 3, self.last_proxy_log)
-        self.assertLessEqual(po[5], (ps[3] - ps[1]) * 4, self.last_proxy_log)
+        self.assertLessEqual(r[8], po[4], self.last_proxy_log)
+        # O carro de Evolução continua com arte HD, mas os adversários agora
+        # recebem a mesma ampliação efetiva, limitada à largura da faixa.
+        self.assertGreaterEqual(po[4], 112, self.last_proxy_log)
+        self.assertLessEqual(po[4], 154, self.last_proxy_log)
+        self.assertGreaterEqual(po[5], 42, self.last_proxy_log)
+        self.assertLessEqual(po[5], 120, self.last_proxy_log)
+
+    def test_rival_visual_scale_increases_when_it_moves_closer(self) -> None:
+        self.run_sequence(0, [0], rival_dy=0)
+        far = re.search(r"collision_visual_box rival=yellow .*?output_size=(\d+)x(\d+).*?lane_width=(\d+)", self.last_proxy_log)
+        self.assertIsNotNone(far, self.last_proxy_log)
+        far_width, far_lane = int(far.group(1)), int(far.group(3))
+
+        self.run_sequence(0, [0], rival_dy=5)
+        near = re.search(r"collision_visual_box rival=yellow .*?output_size=(\d+)x(\d+).*?lane_width=(\d+)", self.last_proxy_log)
+        self.assertIsNotNone(near, self.last_proxy_log)
+        near_width, near_lane = int(near.group(1)), int(near.group(3))
+        self.assertGreater(near_lane, far_lane, self.last_proxy_log)
+        self.assertGreater(near_width, far_width, self.last_proxy_log)
+
+    def test_rival_detection_reaches_the_lower_contact_zone(self) -> None:
+        # Move o carro amarelo sintético até a região baixa do frame, onde a
+        # revisão anterior encerrava a busca em 86% da altura.
+        self.run_sequence(0, [0], rival_dy=26)
+        self.assertIn("collision_visual_box rival=yellow", self.last_proxy_log)
+
+    def test_stationary_false_rival_candidate_expires_instead_of_staying_on_scene(self) -> None:
+        # Um componente colorido parado pode ser textura/marcação da pista;
+        # após 24 frames sem movimento, ele não deve continuar como carro HD.
+        self.run_sequence(0, [0] * 30, unknown_rival=True)
+        self.assertIn("rival_candidate_suppressed stationary", self.last_proxy_log)
+        last_draw = self.last_proxy_log.rfind("collision_visual_box rival=")
+        suppressed = self.last_proxy_log.rfind("rival_candidate_suppressed stationary")
+        self.assertGreater(suppressed, last_draw, self.last_proxy_log)
 
     def test_visual_overlap_matches_original_stella_collision_bounds(self) -> None:
         self.run_sequence(0, [0], rival_dx=36, rival_dy=0)
@@ -352,9 +426,68 @@ class LiveProxyCallbackTests(unittest.TestCase):
         output_y_overlap = min(r[7], po[3]) - max(r[5], po[1])
         self.assertGreater(source_x_overlap, 0, (r, ps, self.last_proxy_log))
         self.assertGreater(source_y_overlap, 0, (r, ps, self.last_proxy_log))
-        self.assertAlmostEqual(output_x_overlap, source_x_overlap * 4, delta=3, msg=self.last_proxy_log)
-        self.assertGreater(output_y_overlap, source_y_overlap * 3, self.last_proxy_log)
-        self.assertLess(output_y_overlap, source_y_overlap * 4, self.last_proxy_log)
+        self.assertGreaterEqual(output_x_overlap, source_x_overlap * 4 - 3, self.last_proxy_log)
+        self.assertGreaterEqual(output_y_overlap, source_y_overlap * 3, self.last_proxy_log)
+        # Mesmo quando o rival invade a área do jogador, ele deve ser composto
+        # por cima do sprite HD para não parecer uma colisão com carro invisível.
+        self.assertIn("draw_layer=after_player", self.last_proxy_log)
+
+    def test_offroad_color_component_is_rejected_as_a_rival_vehicle(self) -> None:
+        self.run_sequence(0, [0], offroad_rival=True)
+        self.assertIn(
+            "collision_vehicle_rejected offroad color=yellow source_bounds=1,160,7,164",
+            self.last_proxy_log,
+        )
+        self.assertNotIn(
+            "collision_visual_box rival=yellow source_bounds=1,160,7,164",
+            self.last_proxy_log,
+        )
+
+    def test_unknown_rival_palette_is_still_rendered_as_a_visible_opponent(self) -> None:
+        self.run_sequence(0, [0], unknown_rival=True)
+        self.assertRegex(self.last_proxy_log, r"collision_visual_box rival=(yellow|green|red|silver) .*?detector=generic")
+        self.assertIn("generic_candidates=", self.last_proxy_log)
+
+    def test_every_rendered_rival_box_stays_inside_the_asphalt(self) -> None:
+        self.run_sequence(0, [0], rival_dx=8)
+        records = re.findall(
+            r"collision_visual_box rival=\w+ .*?output_bounds=(\d+),(\d+),(\d+),(\d+).*?output_road=(\d+),(\d+)",
+            self.last_proxy_log,
+        )
+        self.assertTrue(records, self.last_proxy_log)
+        for record in records:
+            left, _top, right, _bottom, road_left, road_right = map(int, record)
+            self.assertGreaterEqual(left, road_left, (record, self.last_proxy_log))
+            self.assertLessEqual(right, road_right, (record, self.last_proxy_log))
+
+    def test_visual_lane_control_never_moves_player_away_from_static_stella_hitbox(self) -> None:
+        # Se o frame do Stella não deslocou a hitbox, o proxy não pode mover
+        # apenas a arte HD para outra faixa: isso criava colisões fantasma.
+        center = self.run_sequence(0, [0] * 12, input_mode="keyboard_poll", key_sequence=["none"] * 12)[-1]
+        left = self.run_sequence(0, [0] * 12, input_mode="keyboard_poll", key_sequence=["none"] + ["left"] * 11)[-1]
+        right = self.run_sequence(0, [0] * 12, input_mode="keyboard_poll", key_sequence=["none"] + ["right"] * 11)[-1]
+        x_center = self.player_blue_centroid(center)
+        x_left = self.player_blue_centroid(left)
+        x_right = self.player_blue_centroid(right)
+        self.assertAlmostEqual(x_left, x_center, delta=4.0, msg=(x_center, x_left, x_right))
+        self.assertAlmostEqual(x_right, x_center, delta=4.0, msg=(x_center, x_left, x_right))
+        self.assertIn("player_authority=stella_source_x", self.last_proxy_log)
+
+    def test_red_white_kerbs_animate_between_consecutive_frames(self) -> None:
+        frames = self.run_sequence(0, [0] * 5)
+        # Localiza um pixel do zebrado esquerdo pela cor real do compositor;
+        # a mesma coordenada deve alternar entre vermelho e branco com o scroll.
+        y = 650
+        red = np.array([192, 43, 46], dtype=np.uint8)
+        white = np.array([226, 225, 214], dtype=np.uint8)
+        row = frames[0][y]
+        mask = np.all(row == red, axis=1) | np.all(row == white, axis=1)
+        candidates = np.where(mask & (np.arange(mask.size) < 260))[0]
+        self.assertGreater(len(candidates), 0, "Zebrado esquerdo não encontrado no frame.")
+        sample_x = int(candidates[0])
+        first = tuple(int(v) for v in frames[0][y, sample_x])
+        fourth = tuple(int(v) for v in frames[3][y, sample_x])
+        self.assertNotEqual(first, fourth, (sample_x, first, fourth))
 
     def test_rival_motion_does_not_falsely_change_track_curve(self) -> None:
         base = self.run_sequence(0, [0], rival_dx=0, rival_dy=0)[-1]

@@ -1,68 +1,84 @@
 {
   "game": "Enduro",
   "platform": "Atari 2600",
-  "collision_authority": "Stella original; proxy only remaps visible sprite bounds",
+  "revision": "three-lane-feedback-controller-depth-perspective-v8",
+  "collision_authority": "Stella original; proxy detects and renders visible rivals but does not replace the ROM collision system",
   "mapping": {
-    "horizontal": "source width * 4 exactly; no extra padding",
-    "vertical": "source bounding edges projected to the remaster playfield",
-    "sprite_size": "original source bounding box projected to output; no +4 source-pixel expansion"
-  },
-  "fixtures": [
-    {
-      "case": "SEM CONTATO: posições detectadas pelo Stella",
-      "rival_yellow_output_bounds": [
-        194,
-        719,
-        258,
-        756
-      ],
-      "player_output_bounds": [
-        366,
-        705,
-        430,
-        742
-      ],
-      "source_player_bounds": [
-        85,
-        173,
-        101,
-        184
-      ]
+    "player_visual_x": "projected from the current player component detected in the Stella source frame; no independent visual lane offset",
+    "player_visual_miss_policy": "after more than one frame without a valid player anchor, hide the HD player sprite rather than keep a stale position",
+    "rival_detection_order": [
+      "generic connected vehicle component inside the road bounds, to preserve the broadest available vehicle box",
+      "four calibrated rival palettes with per-channel RGB tolerance of 16 as fallback for fragmented or partially occluded sprites"
+    ],
+    "player_component_exclusion": "only a generic candidate classified as silver is excluded as the player when source boxes have IoU >= 0.55 and centers nearly coincide; colored candidates and calibrated palette candidates are never removed by player overlap",
+    "rival_draw_order": "rivals are composited after the player sprite so a nearby/overlapping opponent is not hidden underneath the HD player art",
+    "road_filter": "candidate center must be near the source asphalt and at least 60 percent of its width must overlap the source road; scanline profile or perspective fallback is used",
+    "road_bounds": "source road boundaries are measured per scanline and mapped to the 640x768 scene output",
+    "rival_debug": "rival_scan plus collision_visual_box records with scale_mode=depth_to_player_perspective, depth, perspective_factor, player_output_width, lane_width, rival_sprite_aspect, detector, and draw_layer=after_player",
+    "collision_logic": "gameplay collision remains owned by the original Enduro ROM running inside Stella; proxy does not synthesize a collision event or red impact marker",
+    "rival_visual_scale": {
+      "calibration": "profundidade do rival normalizada entre o horizonte da pista e a linha inferior do jogador detectada no frame Stella",
+      "factor": "0.045 + 0.925 * depth^1.72",
+      "limits": "largura limitada a 97% da largura HD do jogador e 94% da largura local da faixa",
+      "perspective": "veículos pequenos no horizonte e crescimento contínuo até quase o tamanho do jogador na zona de contato",
+      "position_authority": "centro X/Y projetado da caixa atual detectada no Stella"
     },
-    {
-      "case": "APROXIMAÇÃO: adversário deslocado no frame original",
-      "rival_yellow_output_bounds": [
-        338,
-        719,
-        402,
-        756
-      ],
-      "player_output_bounds": [
-        374,
-        705,
-        430,
-        742
-      ],
-      "source_player_bounds": [
-        87,
-        173,
-        101,
-        184
-      ]
+    "rival_scan_band": "from 38% to 91% of the Stella source frame so opponents remain detectable in the lower contact area; player detector remains independently anchored",
+    "stationary_candidate_policy": "draw current-frame observations only; moving candidates are confirmed by source-frame Y/X displacement; stationary candidates expire after 24 frames; tracks are discarded after more than 3 missing frames; no cached sprite is drawn",
+    "neutral_component_filter": "near-neutral components require a car-like bounding box (minimum width/height, density and aspect ratio) to reject center-line dashes and thin road markings",
+    "lane_control": {
+      "lanes": {
+        "-1": "esquerda: 1/6 da largura útil do asfalto",
+        "0": "central: 1/2 da largura útil do asfalto",
+        "1": "direita: 5/6 da largura útil do asfalto"
+      },
+      "input_edge": "cada novo pressionamento não neutro altera o alvo em uma faixa; mudanças diretas esquerda/direita também são detectadas",
+      "physical_steering": "feedback baseado no X da hitbox do Stella; envia LEFT/RIGHT até o X entrar na zona morta de 5.5% da largura da pista; depois envia NEUTRAL",
+      "repeat_policy": "manter uma tecla pressionada não acrescenta novas faixas; soltar e pressionar novamente permite o próximo passo",
+      "player_position_authority": "frame atual do Stella; nenhum deslocamento visual separado",
+      "collision_authority": "ROM original Enduro executada em Stella"
     }
+  },
+  "test_updates": [
+    "generic detector recognizes a synthetic rival with an uncalibrated palette",
+    "rival overlapping the player source region is not discarded merely due to partial overlap",
+    "rival visual box is logged as draw_layer=after_player",
+    "static Stella player source frame does not allow visual-only lane displacement",
+    "offroad color component remains rejected",
+    "rival output width is calibrated against the HD player scale and local lane width",
+    "rival sprite height preserves the HD asset aspect ratio",
+    "the same rival grows visually when moved closer in the source frame",
+    "rival scan includes the lower player-contact region below the previous 86% cutoff",
+    "stationary synthetic candidate is suppressed after 24 frames without movement",
+    "near-neutral narrow road markings are rejected by vehicle morphology",
+    "direct right-to-left direction change produces a left input command",
+    "direct left-to-right direction change produces a right input command",
+    "logical target sequence reaches left (-1), center (0), and right (+1)",
+    "lane feedback sends LEFT while the actual player X is right of the left-lane center",
+    "lane feedback sends RIGHT while the actual player X is left of the right-lane center",
+    "lane feedback returns NEUTRAL once the player enters the selected lane deadband",
+    "left, center and right lane target X coordinates are ordered and distinct",
+    "rival perspective factor starts small at the horizon and grows toward player depth",
+    "near rival width is capped by the player HD width and local lane width"
   ],
   "test_results": {
-    "python_unittest": {
-      "passed": 20,
-      "failed": 0
-    },
-    "ctest": {
-      "passed": 8,
-      "failed": 0
-    },
-    "clean_cmake_native_build": true,
-    "msvc_windows": "not_run_in_this_environment",
-    "production_stella_interactive": "requires_user_confirmation"
+    "python_syntax_check": "passed",
+    "json_validation": "passed",
+    "zip_integrity": "passed",
+    "python_unittest": "not_run",
+    "native_build": "not_run",
+    "live_stella_gameplay": "not_run",
+    "reason": "O pacote recebido contém os arquivos de correção, mas não inclui o header Libretro, CMakeLists, host de teste, captura de referência e assets necessários para build e execução nesta sessão."
   },
-  "collision_contract": "The Stella core retains collision authority. The proxy aligns rendered player/rival sprite bounds to source-frame vehicle bounds and adds no visual padding."
+  "known_limits": [
+    "Gameplay collision remains owned by the original Enduro ROM in Stella; this patch does not alter game collision physics.",
+    "The proxy can only render opponents represented in the current source-frame pixels supplied by Stella.",
+    "The red contact reticle and 45-frame impact label are not included in this revision.",
+    "A candidate that does not move in the source frame for 24 frames is treated as a static road artifact and suppressed; verify that normal gameplay advances opponent positions.",
+    "A eficácia do deslocamento físico precisa ser confirmada na partida real; o log lane_controller confirma qual direção está sendo entregue ao core, mas somente o Stella confirma o movimento e a colisão efetivos."
+  ],
+  "rival_detection_order": [
+    "generic car-like connected component inside the road bounds, with morphology rejecting narrow neutral lane dashes",
+    "four calibrated rival palettes with per-channel RGB tolerance of 16 as fallback, also subject to current-frame tracking and expiry"
+  ]
 }

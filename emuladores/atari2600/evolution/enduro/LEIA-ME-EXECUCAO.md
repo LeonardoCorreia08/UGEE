@@ -10,9 +10,12 @@ Em cada frame, a ponte:
 2. detecta o traçado da pista pelas bordas visuais;
 3. compõe cenário e pista em 640×912;
 4. substitui os veículos detectados por monopostos F1 vistos por trás;
-5. seleciona a pose esquerda, reta ou direita do jogador;
-6. lê a pontuação do frame original e a coloca no HUD;
-7. encaminha a imagem composta ao RetroArch.
+5. mantém o carro HD na coordenada que o Stella mostra no frame atual, para não separar o desenho da hitbox original;
+6. detecta os adversários, inclusive com fallback para variações de paleta, e desenha os rivais depois do jogador para não ocultá-los na aproximação;
+7. anima as zebras laterais e as divisórias da pista;
+8. seleciona a pose esquerda, reta ou direita a partir do movimento observado;
+9. lê a pontuação do frame original e a coloca no HUD;
+10. encaminha a imagem composta ao RetroArch.
 
 O áudio e os callbacks de controle continuam encaminhados ao core Stella. A ROM e o `stella_libretro.dll` original não são modificados.
 
@@ -21,7 +24,7 @@ O áudio e os callbacks de controle continuam encaminhados ao core Stella. A ROM
 - Se o frame do jogo indicar curva à esquerda, a pista é desenhada curvada à esquerda e o jogador usa a pose traseira 3/4 esquerda.
 - Se indicar reta, a pista permanece reta e o carro usa a vista traseira centralizada.
 - Se indicar curva à direita, a pista é desenhada curvada à direita e o jogador usa a pose traseira 3/4 direita.
-- Em uma reta, pressionar esquerda/direita muda somente a pose e a posição do carro. Não curva o asfalto artificialmente.
+- Em uma reta, esquerda/direita é enviado ao Stella; a posição visível do carro acompanha o deslocamento que o core realmente devolver no frame. O proxy não curva o asfalto nem move apenas a arte.
 
 O HUD mostra a pontuação lida do frame. Não inventa velocidade, marcha ou estágio.
 
@@ -30,12 +33,14 @@ O HUD mostra a pontuação lida do frame. Não inventa velocidade, marcha ou est
 - `Z`: acelerar — é injetado como Fire / RetroPad B do Stella.
 - `←`: mover exatamente uma faixa para a esquerda.
 - `→`: mover exatamente uma faixa para a direita.
-- Solte a seta após cada troca antes de pressionar novamente. Segurar a seta não repete a manobra.
+- Cada pressionamento gera uma troca de faixa; manter a mesma tecla pressionada não repete a manobra.
+- A troca direta de `→` para `←` (ou de `←` para `→`) também é reconhecida, mesmo quando o frontend não reporta um frame neutro entre as duas direções.
+- Cada toque muda o alvo entre três centros reais: esquerda (1/6 da pista), central (1/2) e direita (5/6). Uma direção de feedback é enviada ao Stella continuamente até o carro real entrar na zona central da faixa selecionada; depois o comando volta a neutro. Não há deslocamento visual independente da hitbox.
 - Controle físico: D-pad esquerdo/direito ou eixo X do analógico esquerdo.
 
-O proxy não depende de uma única forma de receber teclado. A cada `retro_input_poll` ele combina três fontes do frontend: eventos `KEYDOWN/KEYUP` do `RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK`, leitura direta `RETRO_DEVICE_KEYBOARD` e D-pad `RETRO_DEVICE_JOYPAD` já mapeado pelo RetroArch. O analógico X também é consultado nesse mesmo ciclo. A borda de pressionamento cria um pedido explícito de mudança de faixa; manter a tecla pressionada não repete a manobra. Isso evita que o carro fique centralizado quando um driver do RetroArch não emite o callback de teclado, mas fornece estado via `input_state`.
+O proxy não depende de uma única forma de receber teclado. A cada `retro_input_poll` ele combina três fontes do frontend: eventos `KEYDOWN/KEYUP` do `RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK`, leitura direta `RETRO_DEVICE_KEYBOARD` e D-pad `RETRO_DEVICE_JOYPAD` já mapeado pelo RetroArch. O analógico X também é consultado nesse mesmo ciclo. A borda de pressionamento cria um pedido explícito de mudança de faixa; manter a tecla pressionada não repete a manobra. A cada frame, o controlador calcula o centro da faixa-alvo usando os limites do asfalto medidos na mesma altura do carro no frame Stella. Se o carro real ainda estiver fora da zona de tolerância, o proxy injeta LEFT ou RIGHT no estado Libretro; ao chegar ao centro, retorna NEUTRAL. Isso funciona também quando o jogador solta a tecla antes de completar a manobra e evita o pulso curto de tempo fixo que podia terminar antes de o carro atravessar a pista.
 
-Os pedidos são aplicados no compositor e ficam enfileirados se o monoposto ainda estiver concluindo uma manobra. Assim, cada novo toque completo pode levar o carro de centro → esquerda → centro → direita. O override privado da ROM mantém os vínculos `input_player1_b = "z"`, `input_player1_left = "left"` e `input_player1_right = "right"` como compatibilidade; o `retroarch.cfg` global não é alterado.
+A posição do sprite HD continua ancorada na coordenada detectada no frame atual do Stella (`player_authority=stella_source_x`); só a ROM desloca a hitbox real. O controlador não move a arte separadamente. O override privado da ROM mantém `input_player1_b = "z"`, `input_player1_left = "left"` e `input_player1_right = "right"`; o `retroarch.cfg` global não é alterado.
 
 ## Como abrir Enduro com Evolução IA
 
@@ -102,55 +107,63 @@ python -m unittest -v .\teste\python\test_proxy_live.py
 ctest --test-dir <pasta-build> --output-on-failure
 ```
 
-Resultado atual: **20 testes Python aprovados e 8 testes CTest aprovados**. O CTest cobre callback geral, callback de setas esquerda/direita, acelerador Z, polling direto do teclado para esquerda/direita e mapeamento teclado→RetroPad para esquerda/direita. O mock Stella consulta JOYPAD LEFT, RIGHT e B e registra o que recebeu.
+Os testes desta revisão foram ajustados para garantir que um adversário próximo do jogador não seja descartado como se fosse parte do carro do jogador e que o desenho não se desloque sem movimento confirmado no frame Stella. A suíte integrada e a build nativa precisam ser executadas no ambiente UGEE, pois a captura Enduro, os assets de runtime e os arquivos CMake/host de teste não acompanham o ZIP de correção.
 
 A validação cobre:
 
 - callback oficial de teclado aceito pelo frontend Libretro;
 - leitura direta de LEFT/RIGHT via `RETRO_DEVICE_KEYBOARD`;
 - leitura de LEFT/RIGHT via RetroPad já mapeado pelo RetroArch;
-- `←` movendo o monoposto para uma faixa à esquerda e `→` para uma à direita, mesmo sem o core solicitar o D-pad por conta própria;
-- percurso sequencial centro → esquerda → centro → direita, com uma faixa por toque;
+- `←` e `→` enviados ao core e ausência de deslocamento visual artificial quando o frame Stella permanece parado;
+- confirmação de que a posição visual do jogador continua ancorada no X detectado no frame Stella;
 - `Z` retornando Fire/RetroPad B (acelerador do Enduro);
 - contrato Libretro e saída XRGB8888 640×912 (pitch 2560);
 - uma única mudança por pressionamento, com retorno à pose reta;
 - geometria da pista e altura do carro preservadas.
 
-A compilação nativa CMake/g++ foi aprovada. A compilação MSVC e a sessão interativa com Stella de produção ainda precisam ser confirmadas no Windows do usuário.
+A compilação C++ e a sessão interativa com Stella de produção ainda precisam ser executadas no Windows do usuário para validar esta revisão.
 
 ## O que ainda não foi verificado
 
 Não foi possível executar PowerShell, Visual Studio Build Tools, RetroArch ou Stella de produção neste ambiente. Portanto, ainda não afirmo que a DLL MSVC foi compilada nem que a partida real no Windows já foi aberta com a ponte. O comando acima é a etapa de verificação real no seu PC. A integração final do seletor de quatro perfis dentro da interface Tauri será concluída depois que esta ponte for confirmada com Stella real.
 
 
-## Controle de três faixas — Evolução IA
+## Sincronização de faixa e colisão visual — revisão anti-fantasma
 
-A pista é dividida em três faixas utilizáveis: esquerda, central e direita. Cada pressionamento de esquerda/direita (setas ou direcional do controle) move o monoposto exatamente uma faixa, com interpolação suave ao longo de 10 frames. Segurar o comando não provoca saltos repetidos; para avançar outra faixa é necessário soltar e pressionar novamente. A posição final fica memorizada: esquerda, centro ou direita.
+O proxy envia os comandos de direção ao Stella, mas não desloca a arte HD por conta própria. O carro só muda de posição na tela quando a coordenada do carro no frame Stella muda (`player_authority=stella_source_x`). Isso mantém o desenho visual coerente com a hitbox real do jogo.
 
-Durante a mudança, o proxy usa a pose traseira 3/4 correspondente ao sentido do movimento. Ao concluir, o carro volta automaticamente à pose traseira central (reto) e permanece na faixa escolhida. A geometria da pista continua sendo detectada do frame do jogo e não é alterada pelo comando de direção.
+Para os adversários, a detecção de componentes genéricos saturados/metálicos roda antes da busca pelas quatro cores calibradas. Assim, quando ambas identificam o mesmo carro, a caixa maior da carroceria é preservada e a pequena mancha de cor não reduz o rival a um sprite minúsculo. A busca por cores calibradas usa tolerância RGB de ±16 por canal e funciona como fallback para sprites fragmentados.
 
-O sprite do jogador é desenhado com a base no último scanline da pista (`y=767` na saída 640×912); o HUD começa em `y=768`. Uma sombra discreta sob os pneus ajuda a integrar o carro ao asfalto, sem criar borda elevada ou sensação de flutuação.
+O filtro de duplicidade do jogador foi restringido: um candidato só é tratado como o próprio jogador quando as caixas de origem são quase coincidentes (IoU ≥ 0,55 e centros próximos). A sobreposição parcial não elimina mais o adversário. Os rivais são desenhados depois do jogador para que não fiquem escondidos quando chegam à mesma região da tela.
 
-A pista começa em `y=420`, exatamente na primeira linha de gramado do cenário `scene-base.png`; ela não invade o céu ou as montanhas. O terreno verde permanece horizontal e a pista se alarga em perspectiva no mesmo plano do chão, sem aparência de rampa ou subida para o céu.
+### Escala HD dos adversários — revisão v5
 
-Pré-visualizações geradas pelo callback C++ com core mock e captura real de referência ficam em `referencias/enduro-tres-faixas.png` e `referencias/enduro-troca-de-faixa.gif`. Essas imagens validam a composição e a sequência de entrada; a confirmação final ainda é a execução com Stella real no Windows.
+A captura mais recente mostrou que os adversários eram identificados, mas permaneciam muito pequenos em relação ao carro HD do jogador. A causa era a escala antiga, que ampliava a caixa nativa do rival apenas pela proporção fixa do frame (160→640), enquanto o carro do jogador recebia uma ampliação adicional para a arte HD.
+
+Agora cada rival usa a mesma ampliação efetiva calculada pela relação entre a largura nativa do jogador e a largura HD desenhada naquele frame. A dimensão resultante é limitada pela largura local de sua faixa (entre 56% e 84% da faixa), para manter os carros dentro do asfalto. A altura usa a proporção do próprio sprite HD do adversário, em vez da altura minúscula da caixa Atari. Como a largura da faixa aumenta em direção ao jogador, o tamanho visual também cresce com a profundidade; a posição X/Y continua ancorada no componente detectado pelo Stella.
+
+Com `UGEE_ENDURO_DEBUG_COLLISION=1`, o log deve mostrar `rival_scan`, `generic_candidates`, registros `collision_visual_box rival=...`, `scale_mode=depth_to_player_perspective (v8)`, `lane_width`, `rival_sprite_aspect` e `draw_layer=after_player`. Se ocorrer uma colisão e `rival_scan` mostrar `rendered=0`, envie o log e uma captura do instante: isso indica que o frame recebido do Stella não entregou ao detector um componente que possa ser desenhado.
+
+**Validação desta entrega:** o teste Python passou em `py_compile` e o JSON de validação foi validado. A build C++ e a suíte integrada não foram executadas porque o ZIP não contém os arquivos CMake/host, o header Libretro, a captura de teste e os assets de runtime. A confirmação final ainda precisa ser feita no Windows com RetroArch/Stella.
 
 
-## Correção do carro que permanecia no centro
+## Revisão v6 — detecção na zona de contato e expiração de falsos carros
 
-A versão anterior dependia de o core interno consultar o D-pad para descobrir a direção visual; alguns caminhos de entrada do RetroArch não entregavam esse estado ao compositor. A versão atual lê o estado de entrada diretamente no ciclo `retro_input_poll` do frontend e cria um pedido de mudança de faixa independente das consultas de input feitas pelo Stella. A mudança só é iniciada no flanco (pressionou depois de estar solto), é aplicada ao estado X do monoposto e pode ser enfileirada até a manobra anterior terminar.
+A captura do usuário mostrou dois sintomas distintos: sprites adversários permaneciam parados na composição e havia colisão do Stella sem o adversário correspondente visível. A inspeção da v5 identificou que a procura por rivais terminava em 86% da altura do frame fonte, embora a região do jogador e do contato ficasse na parte inferior. Um rival que descesse além desse limite deixava de ser desenhado, apesar de a ROM continuar processando a colisão.
 
-Prévia do percurso centro → esquerda → centro → direita: `referencias/enduro-movimento-faixas.gif` e `referencias/enduro-movimento-tres-faixas.png`. As prévias são produzidas com o host Libretro de teste e a captura real do Enduro; ainda não representam validação interativa no RetroArch/Stella de produção.
+A busca por adversários e o perfil de limites da pista agora alcançam 91% da altura do frame. A detecção do jogador mantém sua janela própria para não confundir a carroceria azul com um rival. Componentes quase neutros precisam ter dimensões, densidade e proporção de veículo; isso rejeita linhas tracejadas e marcações verticais que antes podiam virar carros prata.
+
+Foi adicionado rastreamento temporal de candidatos. O primeiro quadro ainda pode exibir o veículo, mas o componente precisa demonstrar deslocamento horizontal ou avanço vertical para continuar sendo considerado adversário. Candidatos imóveis são suprimidos após 24 quadros; tracks desaparecem depois de mais de 3 quadros sem observação. O sprite só é composto com a observação presente no frame atual — nenhum carro antigo é mantido por cache.
+
+O log detalhado agora registra `rival_candidate_suppressed stationary` e `motion_tracks`. Foram acrescentados testes para a zona inferior de contato e para expiração de candidato parado. A colisão real continua pertencendo à ROM/ao Stella; esta revisão corrige a representação visual dos veículos detectáveis, não modifica a física do jogo.
 
 
-## Correção de sincronização visual das colisões
+## Revisão v8 — controle por feedback das três faixas e escala de profundidade
 
-A colisão continua sob autoridade do jogo original executado pelo Stella. O compositor não cria hitboxes próprias nem muda a lógica da ROM. Ele detecta os limites dos veículos no frame de origem e posiciona os monopostos remasterizados usando a mesma caixa projetada.
+A revisão anterior reconhecia os três alvos no estado lógico, mas ainda dependia de um pulso de direção com duração fixa. O carro podia não atravessar o bastante para chegar à faixa esquerda, e o estado lógico podia divergir do X real do Stella.
 
-A versão anterior acrescentava 4 pixels de origem à largura de cada carro antes da ampliação, o que criava até 16 pixels extras na saída 4× e fazia o jogador perceber impactos antes de os veículos parecerem se tocar. A margem artificial foi removida. A largura agora é a largura detectada no frame original × 4; a altura usa a projeção dos limites superior e inferior do mesmo frame. O desenho da arte F1 é ajustado à caixa projetada, em vez de aumentar a área visual além dela.
+Agora o alvo é tratado como uma posição física no asfalto: esquerda = 1/6, centro = 1/2 e direita = 5/6 da largura medida na altura do jogador. A cada frame, o controlador compara o X detectado do carro no Stella com o centro da faixa-alvo. Ele mantém LEFT ou RIGHT ativo enquanto o carro estiver fora da zona morta (5,5% da largura total da pista) e envia NEUTRAL assim que alcançar a faixa. O comando continua após soltar a tecla, mas um único pressionamento só avança uma faixa; para ir da esquerda à direita ou vice-versa, são necessários dois toques separados. A posição visual continua vindo do frame Stella, sem deslocamento artificial.
 
-O detector de curva mede somente as linhas livres da pista e não usa os pneus/carrocerias como bordas. Todos os componentes de carros adversários detectados são desenhados na própria coordenada e profundidade do frame; eles não são deslocados para centros de faixa estimados. O jogador usa a âncora detectada do carro original.
+A escala dos adversários agora usa a distância entre o horizonte e a linha inferior real do jogador como referência. No horizonte, o veículo aparece com aproximadamente 4,5% do tamanho de referência; cresce com uma curva de profundidade de expoente 1,72 e chega a até 97% da largura do jogador na zona de contato, limitado a 94% da largura da faixa local. Isso remove o tamanho mínimo fixo que fazia os carros distantes parecerem grandes demais e reduzia o tempo de reação.
 
-As verificações cobrem: deslocamento horizontal do adversário (8 px de origem → 32 px na saída), deslocamento de profundidade, ausência de falsa curva provocada pelo movimento de um carro, caixas de jogador/adversário sem expansão artificial e correspondência de sobreposição entre as caixas de origem e as caixas remasterizadas.
-
-Prévia: `referencias/enduro-colisao-alinhamento.png`. Os dois quadros usam frames de teste derivados da captura do Enduro; o segundo desloca o adversário no frame de origem para demonstrar a correspondência das caixas. Não representa uma colisão capturada em gameplay real.
+Para diagnosticar, `UGEE_ENDURO_DEBUG_COLLISION=1` agora inclui `lane_controller lane=... target_x=... drive=LEFT|RIGHT|NEUTRAL` e `collision_visual_box rival=... depth=... perspective_factor=...`. Se o alvo for alterado, mas o carro real não mudar de X, o log mostra se o proxy está enviando a direção esperada ou se o core não está aplicando a entrada.
