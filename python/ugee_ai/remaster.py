@@ -20,6 +20,7 @@ import subprocess
 import time
 import base64
 import uuid
+import zlib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
@@ -178,7 +179,25 @@ def _generator_command() -> list[str] | None:
     if not raw:
         return None
     # Sem shell=True: evita expansão de comandos, pipes e redirecionamentos.
-    return shlex.split(raw, posix=(os.name != "nt"))
+    if os.name != "nt":
+        return shlex.split(raw)
+    # Windows shlex(posix=False) retains quotes; subprocess escapes them again.
+    import ctypes
+    from ctypes import wintypes
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    shell32.CommandLineToArgvW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    shell32.CommandLineToArgvW.restype = ctypes.POINTER(wintypes.LPWSTR)
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+    count = ctypes.c_int()
+    argv = shell32.CommandLineToArgvW(raw, ctypes.byref(count))
+    if not argv:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return [argv[i] for i in range(count.value)]
+    finally:
+        kernel32.LocalFree(ctypes.cast(argv, ctypes.c_void_p))
 
 
 def _find_reference_image(workspace_root: Path, game_id: str) -> Path | None:
@@ -710,7 +729,7 @@ def validate_ugeehd_package(path: str | Path) -> dict[str, Any]:
         if manifest.get("format") != PACKAGE_FORMAT or manifest.get("formatVersion") != 1:
             raise ValueError("formato do pacote não suportado")
         records = manifest.get("assets")
-        if not isinstance(records, list) or len(records) > MAX_ASSETS:
+        if not isinstance(records, list) or not 0 < len(records) <= MAX_ASSETS:
             raise ValueError("lista de assets inválida")
         count_bytes = stream.read(4)
         if len(count_bytes) != 4 or struct.unpack("<I", count_bytes)[0] != len(records):
@@ -718,6 +737,11 @@ def validate_ugeehd_package(path: str | Path) -> dict[str, Any]:
         by_path = {item["assetPath"]: item for item in records}
         if len(by_path) != len(records):
             raise ValueError("assetPath duplicado no manifesto")
+        logical_ids = [item["logicalId"].casefold() for item in records]
+        if len(set(logical_ids)) != len(records) or any(not item.strip() for item in logical_ids):
+            raise ValueError("logicalId vazio ou duplicado")
+        total_size = 0
+        archive_size = package.stat().st_size
         seen: set[str] = set()
         for _ in range(len(records)):
             raw_len = stream.read(2)
@@ -726,7 +750,9 @@ def validate_ugeehd_package(path: str | Path) -> dict[str, Any]:
             path_len = struct.unpack("<H", raw_len)[0]
             internal_path = stream.read(path_len).decode("utf-8")
             pure = PurePosixPath(internal_path)
-            if pure.is_absolute() or ".." in pure.parts or "\\" in internal_path:
+            if (pure.is_absolute() or "\\" in internal_path or ":" in internal_path
+                    or not internal_path.startswith("assets/")
+                    or any(part in {"", ".", ".."} for part in internal_path.split("/"))):
                 raise ValueError(f"caminho interno inseguro: {internal_path}")
             if internal_path in seen or internal_path not in by_path:
                 raise ValueError(f"entrada duplicada ou não declarada: {internal_path}")
@@ -736,14 +762,38 @@ def validate_ugeehd_package(path: str | Path) -> dict[str, Any]:
                 raise ValueError("tamanhos do asset truncados")
             raw_size, compressed_size = struct.unpack("<QQ", lengths)
             expected_sha = stream.read(64).decode("ascii")
-            compressed = stream.read(compressed_size)
-            if len(compressed) != compressed_size:
-                raise ValueError(f"gzip truncado: {internal_path}")
-            data = gzip.decompress(compressed)
             record = by_path[internal_path]
-            actual_sha = hashlib.sha256(data).hexdigest()
-            if len(data) != raw_size or raw_size != record["sizeBytes"]:
-                raise ValueError(f"tamanho divergente: {internal_path}")
+            total_size += raw_size
+            if (not 0 < raw_size <= MAX_ASSET_BYTES or raw_size != record["sizeBytes"]
+                    or total_size > MAX_PACKAGE_BYTES
+                    or not 0 < compressed_size <= archive_size - stream.tell()):
+                raise ValueError(f"tamanhos fora do limite: {internal_path}")
+            # Verificar em fluxo: não alocar o asset inteiro nem permitir uma
+            # expansão gzip acima do tamanho declarado (zip bomb).
+            decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            digest = hashlib.sha256()
+            remaining = compressed_size
+            produced = 0
+            try:
+                while remaining:
+                    block = stream.read(min(remaining, 1024 * 1024))
+                    if not block:
+                        raise ValueError(f"gzip truncado: {internal_path}")
+                    remaining -= len(block)
+                    while block:
+                        output = decoder.decompress(block, min(1024 * 1024, raw_size - produced + 1))
+                        produced += len(output)
+                        if produced > raw_size:
+                            raise ValueError(f"gzip excede tamanho declarado: {internal_path}")
+                        digest.update(output)
+                        block = decoder.unconsumed_tail
+                        if decoder.unused_data or (decoder.eof and (remaining or block)):
+                            raise ValueError(f"dados excedentes no gzip: {internal_path}")
+            except zlib.error as error:
+                raise ValueError(f"gzip inválido: {internal_path}") from error
+            if not decoder.eof or produced != raw_size:
+                raise ValueError(f"tamanho divergente ou gzip truncado: {internal_path}")
+            actual_sha = digest.hexdigest()
             if actual_sha != expected_sha or actual_sha != record["sha256"]:
                 raise ValueError(f"SHA-256 divergente: {internal_path}")
         if len(seen) != len(records) or stream.read(1):

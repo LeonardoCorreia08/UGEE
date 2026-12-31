@@ -1,0 +1,8 @@
+# UGEE hd - standalone live preset
+shaders = "1"
+shader0 = "ugee-live.slang"
+filter_linear0 = "false"
+wrap_mode0 = "clamp_to_edge"
+scale_type0 = "viewport"
+scale0 = "1.0"
+UGEE_MODE = "0.0"

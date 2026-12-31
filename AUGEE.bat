@@ -6,6 +6,9 @@ title UGEE - Desktop
 set "UGEE_ROOT=%~dp0"
 set "DESKTOP_DIR=%UGEE_ROOT%desktop"
 set "UGEE_ROOT_DIR=%UGEE_ROOT%"
+set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
+set "CARGO_TARGET_DIR=%UGEE_ROOT%teste\target"
+set "UGEE_USERDATA_DIR=%UGEE_ROOT%teste\userdata"
 
 echo.
 echo  ========================================

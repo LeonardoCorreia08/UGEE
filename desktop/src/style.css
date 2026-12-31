@@ -4810,3 +4810,119 @@ body { font-size: 15px; }
 @media (max-width: 760px) {
   .visual-remaster-control { grid-template-columns: 1fr; }
 }
+/* Remasterização auditável: mantém a linguagem e os botões do launcher. */
+.remaster-workflow-panel {
+  border: 1px solid rgba(145, 170, 203, .25);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.remaster-workflow-panel summary { cursor: pointer; font-weight: 700; color: inherit; }
+.remaster-workflow-fields { display: grid; gap: 10px; margin-top: 12px; }
+.remaster-workflow-fields label { display: grid; gap: 5px; font-size: .85rem; }
+.remaster-workflow-fields input:not([type=checkbox]), .remaster-workflow-fields textarea, .remaster-workflow-fields select {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 9px; border: 1px solid #526078;
+  border-radius: 7px; color: inherit; background: rgba(15, 23, 42, .65);
+}
+.remaster-workflow-fields .rw-check { display: flex; align-items: center; gap: 8px; }
+.remaster-workflow-fields fieldset { border: 1px solid #526078; padding: 10px; display: grid; gap: 7px; min-width: 0; }
+.remaster-workflow-fields .rw-note { font-size: .8rem; opacity: .85; margin: 0; }
+.remaster-workflow-fields .rw-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.remaster-workflow-fields .rw-actions button { flex: 1 1 130px; }
+.remaster-workflow-fields figure { margin: 0; }
+.remaster-workflow-fields figure img { max-width: 100%; display: block; image-rendering: pixelated; border-radius: 6px; }
+.remaster-workflow-fields figcaption { font-size: .8rem; }
+.remaster-workflow-fields pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; padding: 10px; max-height: 220px; overflow: auto; border: 1px solid #526078; border-radius: 7px; }
+.remaster-workflow-fields pre[data-error="true"] { color: #ef8585; }
+
+
+/* UGEE identity and joystick semantics, independent of imported themes. */
+.brand-mark { object-fit: contain; border: 0; background: transparent; padding: 0; transform: none; }
+.startup-splash .splash-background-image { object-fit: contain; background: #101b27; }
+.startup-splash .splash-atmosphere { background: linear-gradient(180deg, transparent 65%, rgba(8,14,24,.94)); }
+.startup-splash .splash-ugee-title { color: #f4f8ff; font: 700 clamp(16px, 2.6vw, 34px)/1.2 var(--display); text-align: center; margin: 0 0 18px; text-shadow: 0 2px 8px #000; }
+.startup-splash .splash-loading { width: min(780px, 78vw); }
+#workspace.workspace[data-view="library"] #console-menu-toggle .console-action-key { background: #f4d35e !important; color: #101114 !important; }
+#workspace.workspace[data-view="library"] #console-games-toggle .console-action-key { background: #72b8f4 !important; color: #101114 !important; }
+#workspace.workspace[data-view="library"] #console-enter-platform .console-action-key,
+#workspace.workspace[data-view="library"] #console-launch-toggle .console-action-key { background: #70df89 !important; color: #101114 !important; }
+#workspace.workspace[data-view="library"] #console-back-platforms .console-action-key { background: #f17c75 !important; color: #101114 !important; }
+
+/* Visibility is controlled by the navigation state, not the inherited theme. */
+#workspace.workspace[data-view="library"] #console-games-drawer[hidden],
+#workspace.workspace[data-view="library"] #console-menu-drawer[hidden],
+#workspace.workspace[data-view="library"] #launch-panel[hidden],
+#workspace.workspace[data-view="library"] #console-games-placeholder[hidden],
+#workspace.workspace[data-view="library"] #game-carousel[hidden],
+#workspace.workspace[data-view="library"] .console-action-button[hidden] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#workspace.workspace[data-view="library"] .console-bottom-actions,
+#workspace.workspace[data-view="library"] .console-action-button:not([hidden]) {
+  pointer-events: auto !important;
+}
+#workspace.workspace[data-view="library"] .console-action-button:focus-visible,
+.controller-calibration button:focus-visible {
+  outline: 2px solid #9edaff !important;
+  outline-offset: 3px;
+}
+.controller-calibration { display: grid; gap: 12px; }
+.controller-calibration p { margin: 0; font-size: 13px; color: var(--muted, #aab4c1); }
+.controller-calibration-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.controller-calibration-actions [data-map-face="a"] { border-color: #3aa76d; }
+.controller-calibration-actions [data-map-face="b"] { border-color: #d56464; }
+.controller-calibration-actions [data-map-face="x"] { border-color: #4799e5; }
+.controller-calibration-actions [data-map-face="y"] { border-color: #e1b24e; }
+
+/* UGEE console navigation: single full-screen modal, independent of game themes. */
+.ugee-options[hidden] { display: none !important; }
+.ugee-options:not([hidden]) {
+  position: fixed; inset: 0; z-index: 15000; display: grid; place-items: center;
+  background: rgba(3,9,17,.76); backdrop-filter: blur(3px);
+  padding: clamp(14px,4vh,46px) clamp(14px,6vw,90px);
+  color: #eef7ff; font-family: var(--display,system-ui,sans-serif);
+}
+.ugee-options-dialog {
+  display: flex; flex-direction: column; width: min(920px,100%); max-height: 100%;
+  min-height: 0; border: 1px solid #415b70; border-top: 3px solid #63c6ef;
+  border-radius: 14px; background: linear-gradient(135deg,rgba(14,29,46,.97),rgba(8,17,28,.95));
+  box-shadow: 0 28px 90px #0009; overflow: hidden;
+}
+.ugee-options-header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:22px 30px 17px; border-bottom:1px solid #33495e; }
+.ugee-options-context { display:block; color:#9dc2db; font-size:clamp(11px,1.2vw,15px); line-height:1.4; }
+.ugee-options-header h2 { margin:5px 0 0; font-size:clamp(24px,3.1vw,40px); font-weight:750; letter-spacing:-.025em; }
+.ugee-options-close { flex:none; width:44px; height:44px; border:1px solid #456073; border-radius:9px; background:#15283b; color:#f2f7ff; font-size:28px; cursor:pointer; }
+.ugee-options-list { overflow-y:auto; min-height:0; padding:8px 28px 14px; scrollbar-width:thin; }
+.ugee-options-list h3 { margin:14px 0 5px; font-size:12px; color:#91b6ce; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+.ugee-option-row { width:100%; min-height:40px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:9px 14px; margin:2px 0;
+  border:1px solid transparent; border-bottom-color:#243c50; border-radius:6px; color:#e8f0f8; background:transparent; text-align:left; font-size:clamp(14px,1.65vw,20px); cursor:pointer; font-weight:550; }
+.ugee-option-row:focus, .ugee-option-row:hover { outline:none; background:#183e58; border-color:#59c6f5; box-shadow:inset 4px 0 #73dbff; color:#fff; }
+.ugee-option-value { font-size:.86em; color:#a9d7ef; text-align:right; overflow-wrap:anywhere; }
+.ugee-option-row:disabled { opacity:.4; cursor:default; }
+.ugee-options-description { flex:none; min-height:1.5em; margin:0; padding:5px 30px 12px; font-size:13px; line-height:1.4; color:#a9c1d3; }
+.ugee-options-footer { display:flex; flex-wrap:wrap; align-items:center; gap:clamp(12px,3vw,35px); padding:13px 28px; border-top:1px solid #33495e; color:#dcecf7; background:#0b1928; font-size:14px; }
+.ugee-options-footer button { border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:0; }
+.ugee-options-footer span,.ugee-options-footer button { display:inline-flex; align-items:center; gap:8px; }
+.ugee-options .gk { width:25px; height:25px; border-radius:50%; display:inline-grid; place-items:center; color:#0a1521; font-size:14px; font-style:normal; font-weight:850; }
+.ugee-options .gk.a { background:#75e1a0; }.ugee-options .gk.b { background:#ff777a; }.ugee-options .gk.direction { background:#c0d5e6; }
+.ugee-options-search { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:18px 0; }
+.ugee-options-search input { grid-column:1/-1; min-width:0; padding:14px; border:1px solid #6099bb; border-radius:8px; background:#081827; color:#fff; font:inherit; }
+.ugee-options-search button { padding:12px; border:1px solid #456a83; border-radius:8px; background:#183e58; color:#fff; font:inherit; cursor:pointer; }
+.ugee-options button:focus-visible,.ugee-options input:focus-visible { outline:2px solid #83d9ff; outline-offset:2px; }
+@media(max-width:640px) { .ugee-options-header{padding:14px 18px}.ugee-options-list{padding:4px 12px 10px}.ugee-options-footer{padding:10px 14px;font-size:12px}.ugee-options-description{padding:4px 14px 9px}.ugee-option-row{gap:8px;padding:7px 10px;min-height:38px} }
+
+/* Separate placement reflects the different scopes of the controller menus. */
+.ugee-options[data-page="hardware"] { justify-items:start; }
+.ugee-options[data-page="hardware"] .ugee-options-dialog { width:min(560px,100%); }
+.ugee-options[data-page="game"],.ugee-options[data-page="advanced"] { justify-items:end; }
+.ugee-options[data-page="game"] .ugee-options-dialog,.ugee-options[data-page="advanced"] .ugee-options-dialog { width:min(660px,100%); }
+.ugee-options[data-page="quick"] .ugee-options-dialog,.ugee-options[data-page="audio"] .ugee-options-dialog,.ugee-options[data-page="interface"] .ugee-options-dialog,.ugee-options[data-page="search"] .ugee-options-dialog { width:min(640px,100%); }
+
+/* Optional readable title-wheel mode. It never opens the old search or command panels. */
+#workspace.workspace[data-view="library"][data-console-screen="games"][data-title-only="true"] .console-game-carousel .carousel-card-art { display:none !important; }
+#workspace.workspace[data-view="library"][data-console-screen="games"][data-title-only="true"] .console-game-carousel .carousel-card-copy { display:grid !important; place-content:center; height:100%; padding:6px; }
+#workspace.workspace[data-view="library"][data-console-screen="games"][data-title-only="true"] .console-game-carousel .carousel-card-title { color:#fff; font-size:clamp(13px,1.55vw,22px); font-weight:800; line-height:1.2; text-shadow:0 2px 8px #000; }
+#workspace.workspace[data-view="library"][data-console-screen="games"][data-title-only="true"] .console-game-carousel .carousel-card-subtitle { display:none !important; }

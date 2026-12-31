@@ -15,6 +15,7 @@ from ugee_ai.remaster import (
     run_remaster_job,
     validate_ugeehd_package,
     _generate_with_gemini,
+    _generator_command,
 )
 from ugee_ai.sprite_pipeline import build_sprite_atlas
 
@@ -241,3 +242,12 @@ class AutomaticRemasterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GeneratorCommandTests(unittest.TestCase):
+    def test_quoted_argv(self):
+        import subprocess,shlex
+        argv=[sys.executable,str(Path("folder with spaces")/"provider.py"),"quoted argument"]
+        command=subprocess.list2cmdline(argv) if os.name=="nt" else shlex.join(argv)
+        with patch.dict(os.environ,{"UGEE_IMAGE_GENERATOR_COMMAND":command}):
+            self.assertEqual(_generator_command(),argv)

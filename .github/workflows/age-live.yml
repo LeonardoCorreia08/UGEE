@@ -1,0 +1,67 @@
+name: AGE live graphics
+on:
+  push:
+    paths:
+      - 'emuladores/age/**'
+      - 'desktop/**'
+      - 'teste/age/**'
+      - 'teste/desktop/**'
+      - '.github/workflows/age-live.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Graphics launcher tests
+        shell: bash
+        run: |
+          mkdir -p teste/target
+          rustc --edition=2024 --test teste/age/runtime_tests.rs -o teste/target/age-runtime-tests.exe
+          ./teste/target/age-runtime-tests.exe
+      - name: Build desktop
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Controller and session regressions
+        run: |
+          node --experimental-strip-types --test teste/desktop/game-session.test.mjs teste/desktop/navigation.test.mjs
+          node teste/desktop/game-session-ui.test.mjs
+          node teste/desktop/navigation-ui.test.mjs
+
+  shaders:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Shader compiler and software renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools spirv-tools libegl1 libgl1-mesa-dri
+          python -m pip install moderngl numpy
+      - name: Validate and execute shaders
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          gcc -O2 -Wall -Wextra -Werror teste/age/test_cpu_filter.c emuladores/age/cpu/age_cpu.c -o /tmp/age-cpu-test
+          /tmp/age-cpu-test
+          python teste/age/validate_shaders.py
+          python teste/age/test_shader_render.py

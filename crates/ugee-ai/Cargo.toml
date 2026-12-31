@@ -25,3 +25,11 @@ path = "../../teste/rust/examples/ugee-ai/ai_diagnostics.rs"
 [[example]]
 name = "ai_frame_smoke"
 path = "../../teste/rust/examples/ugee-ai/ai_frame_smoke.rs"
+
+[[test]]
+name = "age"
+path = "../../teste/rust/crates/ugee-ai/age.rs"
+
+[[example]]
+name = "age_smoke"
+path = "../../teste/rust/examples/ugee-ai/age_smoke.rs"

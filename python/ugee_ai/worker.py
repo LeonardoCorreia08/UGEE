@@ -16,9 +16,11 @@ from .image_ops import process_frame_request
 from .inference import ResultCache
 from .models import ModelRegistry
 from .training import train_espcn
+from .age import AgeEngine, DiskMemory, capture_frame, select_model, MAX_PIXELS
 
 _CACHE = ResultCache(max_bytes=96 * 1024 * 1024)
 _PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+_AGE: AgeEngine | None = None
 
 
 def _diagnostics() -> dict:
@@ -72,8 +74,50 @@ def _image_request(request: dict) -> dict:
     return result
 
 
+def _age_request(request: dict) -> dict:
+    global _AGE
+    op = request["op"]
+    if op == "age_open":
+        if _AGE is not None:
+            raise ValueError("close the active AGE session first")
+        if request.get("authorized_assets") is not True:
+            raise ValueError("authorization required for supplied frames")
+        scale = int(request.get("scale",2))
+        model = select_model(scale,"pixel_art") if request.get("neural") is True else None
+        disk = DiskMemory(Path(request["cache_path"]),int(request.get("disk_bytes",64*1024*1024))) if request.get("cache_path") else None
+        _AGE = AgeEngine(rom_sha256=request["rom_sha256"],core=request["core"],scale=scale,
+                         budget_ms=float(request.get("budget_ms",4)),disk=disk,model=model,
+                         memory_bytes=int(request.get("memory_bytes",32*1024*1024)))
+        return _AGE.stats()
+    if _AGE is None:
+        raise ValueError("no active AGE session")
+    if op == "age_status":
+        return _AGE.stats()
+    if op == "age_close":
+        _AGE.close()
+        _AGE = None
+        return {"closed": True}
+    if op != "age_frame":
+        raise ValueError("unknown AGE operation")
+    image = None
+    if not request.get("duplicate",False):
+        width,height = int(request["width"]),int(request["height"])
+        fmt = request.get("pixel_format","rgba8")
+        pitch = int(request.get("pitch",width*(2 if fmt in {"rgb565","0rgb1555"} else 4)))
+        if width<=0 or height<=0 or width*height>MAX_PIXELS or not 0<pitch*height<=64*1024*1024:
+            raise ValueError("invalid frame dimensions")
+        with Path(request["input_path"]).open("rb") as stream:
+            raw=stream.read(pitch*height+1)
+        image=capture_frame(raw,width,height,pitch,fmt)
+    result,metadata=_AGE.process(image,request["profile"])
+    Path(request["output_path"]).write_bytes(result.tobytes())
+    return {"width":result.width,"height":result.height,"metadata":metadata}
+
+
 def handle_request(request: dict) -> dict:
     operation = request.get("op")
+    if operation in {"age_open","age_frame","age_status","age_close"}:
+        return _age_request(request)
     if operation == "diagnostics":
         return _diagnostics()
     if operation == "list_models":
@@ -116,6 +160,8 @@ def main() -> int:
             traceback.print_exc(file=sys.stderr)
             response = {"id": request_id, "ok": False, "error": f"{type(error).__name__}: {error}"}
         print(json.dumps(response, ensure_ascii=False, separators=(",", ":")), flush=True)
+    if _AGE is not None:
+        _AGE.close()
     return 0
 
 

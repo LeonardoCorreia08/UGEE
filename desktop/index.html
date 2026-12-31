@@ -8,28 +8,16 @@
       name="description"
       content="UGEE — ambiente de gerenciamento e recompilação de jogos."
     />
-    <title>UGEE</title>
+    <title>UGEE — Universal Game Engine Environment</title>
+    <link rel="icon" type="image/webp" href="./assets/ugee/ugee-app-icon.webp" />
   </head>
   <body>
     <div id="app" class="app-shell">
       <section class="startup-splash" id="startup-splash" role="status" aria-live="polite">
-        <img class="splash-background-image" src="./assets/gameparts/wallpaper.png" alt="" aria-hidden="true" />
+        <img class="splash-background-image" src="./assets/ugee/ugee-banner.webp" alt="UGEE — Um ambiente. Diferentes plataformas. Uma biblioteca integrada." />
         <div class="splash-atmosphere" aria-hidden="true"></div>
         <div class="splash-content">
-          <div class="splash-arcade-mark" aria-hidden="true">
-            <svg viewBox="0 0 520 430" role="presentation">
-              <path d="M28 26h202v72h44V26h218v154H382v70h110v150H28V250h110v-70H28z" />
-              <path d="M58 58h140v28H58zM322 58h140v28H322zM58 150h92v26H58zM370 150h92v26h-92zM58 280h120v26H58zM342 280h120v26H342zM214 115v82h92v-82M214 230v80h92v-80" />
-              <path d="M28 210h110M382 210h110M28 230h110M382 230h110" />
-            </svg>
-            <div class="splash-joystick"><span></span><i></i></div>
-          </div>
-          <div class="splash-brand">
-            <span class="splash-brand-mark"><i></i><i></i><i></i></span>
-            <strong>UGEE</strong>
-            <small>UNIVERSAL GAME ENGINE ENVIRONMENT</small>
-          </div>
-          <p class="splash-tagline">SEU ACERVO. SEUS SISTEMAS. SEUS JOGOS.</p>
+          <h1 class="splash-ugee-title">Universal Game Engine Environment</h1>
           <div class="splash-loading">
             <div class="splash-loading-track"><span id="splash-progress-fill"></span></div>
             <div class="splash-loading-copy"><span id="splash-status">Preparando o ambiente...</span><strong id="splash-percent">0%</strong></div>
@@ -39,7 +27,7 @@
 
       <header class="topbar">
         <a class="brand" href="#" aria-label="UGEE início">
-          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <img class="brand-mark" src="./assets/ugee/ugee-symbol-transparent.webp" alt="" aria-hidden="true" />
           <span class="brand-copy">
             <strong>UGEE</strong>
             <small>UNIVERSAL GAME ENGINE ENVIRONMENT</small>
@@ -89,7 +77,7 @@
                 </div>
               </div>
               <div class="console-left-caption">
-                <div><span>JOGOS NA PLATAFORMA</span><strong id="console-game-count">00</strong></div>
+                <div><span>ROMS NA PLATAFORMA</span><strong id="console-game-count">00</strong></div>
                 <p id="console-game-title">Selecione uma plataforma</p>
               </div>
             </aside>
@@ -127,7 +115,7 @@
               <div class="console-bottom-bar">
                 <div class="console-bottom-actions">
                   <button class="console-action-button" id="console-menu-toggle" type="button" aria-expanded="false">
-                    <span class="console-action-key">≡</span> MENU
+                    <span class="console-action-key">Y</span> MENU
                   </button>
                   <button class="console-action-button primary" id="console-enter-platform" type="button" disabled hidden>
                     <span class="console-action-key">A</span> SELECIONAR PLATAFORMA
@@ -136,18 +124,19 @@
                     <span class="console-action-key">B</span> VOLTAR
                   </button>
                   <button class="console-action-button" id="console-games-toggle" type="button" aria-expanded="false" hidden>
-                    <span class="console-action-key">X</span> PROCURAR JOGO
+                    <span class="console-action-key">X</span> OPÇÕES DO JOGO
                   </button>
-                  <button class="console-action-button primary" id="console-launch-toggle" type="button" aria-expanded="false" disabled hidden>
+                  <button class="console-action-button primary" id="console-launch-toggle" type="button" disabled hidden>
                     <span class="console-action-key">A</span> EXECUTAR
                   </button>
                 </div>
                 <div class="console-control-hints">
-                  <span id="console-control-hints-platforms">↑ ↓ PLATAFORMAS · → / A / ENTER ENTRAR</span>
-                  <span id="console-control-hints-games" hidden>↑ ↓ JOGOS · ← / B VOLTAR · A / ENTER CONFIRMAR</span>
+                  <span id="console-control-hints-platforms">↑ ↓ / ← → PLATAFORMAS · A ENTRAR · X HARDWARE · Y MENU · START ACESSO RÁPIDO</span>
+                  <span id="console-control-hints-games" hidden>↑ ↓ / ← → JOGOS · B / ESC VOLTAR · A / ENTER EXECUTAR · X OPÇÕES · Y MENU</span>
                 </div>
               </div>
               <div class="console-menu-drawer" id="console-menu-drawer" hidden>
+                <button id="console-search-toggle" type="button" hidden>Procurar jogo</button>
                 <button type="button" data-nav="library">Biblioteca</button>
                 <button type="button" data-nav="platforms">Plataformas</button>
                 <button type="button" data-nav="sessions">Sessões</button>
@@ -389,18 +378,17 @@ O UGEE examina os arquivos ROM em <code>roms\[pasta da plataforma]</code>. A <co
 
                     <div class="visual-remaster-control">
                       <label>
-                        <span>PERFIL GRÃFICO DO JOGO</span>
-                        <select id="visual-profile-select" aria-label="Perfil grÃ¡fico do jogo">
+                        <span>PERFIL GRÁFICO DO JOGO</span>
+                        <select id="visual-profile-select" aria-label="Perfil gráfico do jogo">
                           <option value="original">Original</option>
-                          <option value="aprimorado_hd">Aprimorado HD â€” remaster automÃ¡tico por IA</option>
-                          <option value="crt_classic">CRT ClÃ¡ssico</option>
-                          <option value="evolution">EvoluÃ§Ã£o â€” assets e cenÃ¡rios remasterizados</option>
+                          <option value="aprimorado_hd">Aprimorado HD</option>
+                          <option value="crt_classic">CRT Clássico</option>
+                          <option value="evolution">Evolução IA — AGE ao vivo</option>
                         </select>
                       </label>
-                      <p id="visual-profile-status" role="status" aria-live="polite">
-                        O backend cria prompts e assets automaticamente. A geraÃ§Ã£o remota usa GEMINI_API_KEY e pode consumir crÃ©ditos; assets HD jÃ¡ existentes sÃ£o reutilizados.
-                      </p>
+                      <p id="visual-profile-status" role="status" aria-live="polite"></p>
                     </div>
+                    
                     <div class="launch-plan" id="launch-plan" hidden>
                       <div class="launch-plan-status">
                         <span>VALIDAÇÃO DO NÚCLEO RUST</span>
@@ -451,13 +439,24 @@ O UGEE examina os arquivos ROM em <code>roms\[pasta da plataforma]</code>. A <co
                 </select>
               </label>
               <p id="input-profile-hint">
-                O perfil é carregado conforme a plataforma selecionada. Perfis específicos têm prioridade; quando não houver, o UGEE usa o perfil padrão. Setas e Enter também funcionam como navegação básica.
+                O perfil é carregado conforme a plataforma selecionada. Perfis específicos têm prioridade; quando não houver, o UGEE usa o perfil padrão. O teclado usa A/Enter para confirmar, B/Esc para voltar e X/Y para opções e menu.
               </p>
+              <div class="controller-calibration">
+                <p id="controller-mapping-status" role="status" aria-live="polite">Mapeamento padrão ativo.</p>
+                <div class="controller-calibration-actions">
+                  <button class="secondary-button" type="button" data-map-face="a">Mapear A</button>
+                  <button class="secondary-button" type="button" data-map-face="b">Mapear B</button>
+                  <button class="secondary-button" type="button" data-map-face="x">Mapear X</button>
+                  <button class="secondary-button" type="button" data-map-face="y">Mapear Y</button>
+                  <button class="secondary-button" id="reset-controller-mapping" type="button">Restaurar padrão</button>
+                </div>
+              </div>
               <div class="input-shortcuts">
                 <span>↑ ↓ Navegar</span>
                 <span>Enter / A Selecionar</span>
                 <span>Esc / B Voltar</span>
-                <span>Start Preparar jogo</span>
+                <span>X Opções</span>
+                <span>Y Menu</span>
               </div>
             </div>
           </section>
@@ -511,6 +510,17 @@ O UGEE examina os arquivos ROM em <code>roms\[pasta da plataforma]</code>. A <co
       </main>
 
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+    <div id="ugee-options" class="ugee-options" hidden>
+      <section class="ugee-options-dialog" role="dialog" aria-modal="true" aria-labelledby="ugee-options-title">
+        <header class="ugee-options-header">
+          <div><span id="ugee-options-context" class="ugee-options-context"></span><h2 id="ugee-options-title"></h2></div>
+          <button id="ugee-options-close" class="ugee-options-close" type="button" aria-label="Voltar">×</button>
+        </header>
+        <div id="ugee-options-list" class="ugee-options-list"></div>
+        <p id="ugee-options-description" class="ugee-options-description" aria-live="polite"></p>
+        <footer class="ugee-options-footer"><button type="button" id="ugee-options-back"><i class="gk b">B</i> Voltar</button><span><i class="gk a">A</i> Selecionar</span><span><i class="gk direction">↕</i> Navegar</span><span><i class="gk direction">↔</i> Alterar</span></footer>
+      </section>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -93,10 +93,15 @@ export class CarouselEngine<T extends CarouselItem> {
       const direction = Math.abs(event.deltaY) >= Math.abs(event.deltaX)
         ? Math.sign(event.deltaY)
         : Math.sign(event.deltaX);
-      const item = this.selectRelative(direction || 1);
-      if (item) {
-        if (this.onNavigate) this.onNavigate(item, direction || 1);
-        else this.onActivate(item);
+      const delta = direction || 1;
+      if (this.onNavigate) {
+        // A paginated owner commits selection only when the next page exists.
+        const current = Math.max(0, this.items.findIndex(item => item.id === this.selectedId));
+        const item = this.items[(current + delta + this.items.length) % this.items.length];
+        this.onNavigate(item, delta);
+      } else {
+        const item = this.selectRelative(delta);
+        if (item) this.onActivate(item);
       }
     }, { passive: false });
     if (typeof ResizeObserver !== "undefined") {
@@ -229,8 +234,7 @@ export class CarouselEngine<T extends CarouselItem> {
     button.addEventListener("click", () => {
       const current = this.items.find((candidate) => candidate.id === button.dataset.itemId);
       if (!current) return;
-      this.selectedId = current.id;
-      this.render();
+      // The owner sets the selection after checking that navigation is allowed.
       this.onActivate(current);
     });
     return button;
@@ -296,6 +300,7 @@ export class CarouselEngine<T extends CarouselItem> {
     const entries = this.visibleEntries();
     this.host.classList.toggle("is-empty", entries.length === 0);
     if (entries.length === 0) {
+      this.nodes.clear();
       const empty = document.createElement("div");
       empty.className = "carousel-empty";
       empty.textContent = this.emptyMessage ?? (this.className.includes("system")
@@ -305,6 +310,8 @@ export class CarouselEngine<T extends CarouselItem> {
       return;
     }
 
+    // Placeholder was previously retained after a page arrived.
+    this.host.querySelectorAll(".carousel-empty").forEach(node => node.remove());
     const hostHeight = this.host.clientHeight || 560;
     // O GameParts usa logos altos e sobrepostos, em uma roda compacta.
     // O passo deriva do tamanho real do logo no XML, não do total de arquivos:

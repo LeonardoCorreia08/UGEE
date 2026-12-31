@@ -1,0 +1,5 @@
+# UGEE AGE direct viewport compatibility pass
+shaders = "1"
+shader0 = "ugee-age-safe.slang"
+filter_linear0 = "false"
+wrap_mode0 = "clamp_to_edge"

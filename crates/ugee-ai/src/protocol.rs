@@ -6,6 +6,26 @@ use serde_json::Value;
 pub enum AiRequest {
     Diagnostics,
     ListModels,
+    AgeOpen {
+        rom_sha256: String,
+        core: String,
+        authorized_assets: bool,
+        scale: u8,
+        neural: bool,
+        budget_ms: f64,
+        memory_bytes: u64,
+        cache_path: Option<String>,
+        disk_bytes: u64,
+    },
+    AgeStatus,
+    AgeClose,
+    AgeFrame {
+        input_path: String,
+        output_path: String,
+        width: u32,
+        height: u32,
+        profile: String,
+    },
     Upscale {
         input_path: String,
         output_path: String,
@@ -66,6 +86,9 @@ pub(crate) struct WorkerResponse {
 
 #[derive(Clone, Debug)]
 pub enum FrameOperation {
+    Age {
+        profile: ugee_renderer::VisualProfile,
+    },
     Upscale {
         scale: u8,
         model_id: String,
@@ -110,6 +133,13 @@ pub(crate) fn frame_request(
     height: u32,
 ) -> AiRequest {
     match operation {
+        FrameOperation::Age { profile } => AiRequest::AgeFrame {
+            input_path,
+            output_path,
+            width,
+            height,
+            profile: profile.id().into(),
+        },
         FrameOperation::Upscale {
             scale,
             model_id,

@@ -3,11 +3,13 @@
 //! O serviço Python/PyTorch é executado em processo separado do loop de renderização.
 //! Os frames entram e saem como RGBA8 e podem ser enviados diretamente ao `ugee-renderer`.
 
+mod age;
 mod error;
 mod protocol;
 mod runtime;
 mod visual_profiles;
 
+pub use age::{AgeResult, AgeSession, SoftwarePixelFormat, decode_software_frame};
 pub use error::AiError;
 pub use protocol::{AiRequest, FrameOperation};
 pub use runtime::{AiFrameJob, AiJob, AiRuntime, AiRuntimeConfig};

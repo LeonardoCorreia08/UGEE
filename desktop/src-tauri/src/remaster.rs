@@ -3,8 +3,6 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
     fs::{self, OpenOptions},
-    hash::{Hash, Hasher},
-    io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     time::{SystemTime, UNIX_EPOCH},
@@ -57,109 +55,22 @@ fn python_executable(root: &Path) -> PathBuf {
     if local.is_file() { local } else if cfg!(windows) { PathBuf::from("python") } else { PathBuf::from("python3") }
 }
 
-fn slug(value: &str) -> String {
-    let mut output = String::new();
-    let mut separator = false;
-    for ch in value.chars() {
-        if ch.is_ascii_alphanumeric() {
-            if separator && !output.is_empty() { output.push('-'); }
-            output.push(ch.to_ascii_lowercase());
-            separator = false;
-        } else {
-            separator = true;
-        }
-    }
-    if output.is_empty() { "game".to_owned() } else { output }
-}
-
-/// Aplica o perfil escolhido à execução Atari, gravando um override privado por jogo
-/// dentro de config/graphics-profiles. Nunca modifica o perfil base do RetroArch.
+/// O caminho ao vivo é independente dos trabalhos opcionais de assets abaixo.
 pub(super) fn apply_graphics_profile(
     mut prepared: PreparedLaunch,
     installation_root: Option<&Path>,
     profile: &str,
 ) -> Result<PreparedLaunch, String> {
-    let normalized_platform: String = prepared.platform_id.chars()
-        .filter(|ch| ch.is_ascii_alphanumeric()).map(|ch| ch.to_ascii_lowercase()).collect();
-    if normalized_platform != "atari2600" {
-        return Ok(prepared);
-    }
-    let profile = profile.trim().to_ascii_lowercase();
-    if !matches!(profile.as_str(), "original" | "aprimorado_hd" | "crt_classic" | "evolution") {
-        return Err(format!("Perfil gráfico desconhecido: {profile}"));
-    }
-    let root = installation_root.ok_or_else(|| "Raiz UGEE não encontrada para aplicar perfil gráfico.".to_owned())?;
-    let is_retroarch = Path::new(&prepared.program).file_stem().and_then(|v| v.to_str())
-        .is_some_and(|v| v.eq_ignore_ascii_case("retroarch"));
-    if !is_retroarch {
-        return Err("Os perfis gráficos do Atari 2600 exigem RetroArch + Stella. O executável escolhido não é RetroArch.".to_owned());
-    }
-    let base_path = root.join("emuladores").join("atari2600").join("retroarch-atari2600.cfg");
-    let base = fs::read_to_string(&base_path).map_err(|error| format!(
-        "Perfil base do Atari não encontrado em {}: {error}", base_path.display()
-    ))?;
-    let (shader_enabled, shader_path, integer_scale, smooth, status_hint) = match profile.as_str() {
-        "original" => ("false", String::new(), "true", "false", "Imagem original, sem shader."),
-        "aprimorado_hd" => {
-            let preset = root.join("emuladores").join("atari2600").join("shaders").join("ugee-atari2600-hd.slangp");
-            if !preset.is_file() { return Err(format!("Preset Aprimorado HD ausente: {}", preset.display())); }
-            ("true", preset.to_string_lossy().into_owned(), "false", "true", "Sharp Bilinear: definição melhorada sem criar novos sprites." )
-        }
-        "crt_classic" => {
-            let preset = root.join("emuladores").join("atari2600").join("shaders").join("ugee-atari2600-crt.slangp");
-            if !preset.is_file() { return Err(format!("Preset CRT ausente: {}", preset.display())); }
-            ("true", preset.to_string_lossy().into_owned(), "false", "false", "CRT: imagem original com scanlines e máscara RGB sutis." )
-        }
-        "evolution" => ("false", String::new(), "false", "false", "Evolução IA: assets são instalados pelo backend; a composição dos sprites em tempo real depende do adaptador de frames do Stella."),
-        _ => unreachable!(),
-    };
-
-    let game_stem = Path::new(&prepared.game_path).file_stem().and_then(|v| v.to_str()).unwrap_or("game");
-    let mut identity_hasher = std::collections::hash_map::DefaultHasher::new();
-    prepared.game_path.to_ascii_lowercase().hash(&mut identity_hasher);
-    let identity_hash = identity_hasher.finish();
-    let profile_dir = root.join("config").join("graphics-profiles").join("atari2600");
-    fs::create_dir_all(&profile_dir).map_err(|error| format!("Não foi possível criar perfil gráfico: {error}"))?;
-    let config_path = profile_dir.join(format!("{}-{identity_hash:016x}-{}.cfg", slug(game_stem), profile));
-    let mut content = String::with_capacity(base.len() + 768);
-    content.push_str(&base);
-    content.push_str("\n# UGEE: override gráfico exclusivo deste jogo.\n");
-    content.push_str(&format!("video_shader_enable = \"{shader_enabled}\"\n"));
-    content.push_str(&format!("video_shader = \"{}\"\n", shader_path.replace('\\', "/").replace('"', "\\\"")));
-    content.push_str(&format!("video_scale_integer = \"{integer_scale}\"\n"));
-    content.push_str(&format!("video_smooth = \"{smooth}\"\nconfig_save_on_exit = \"false\"\n"));
-    // Nome temporário único evita colisão entre inicializações concorrentes.
-    let temporary = profile_dir.join(format!(".profile-{}-{identity_hash:016x}.tmp", std::process::id()));
-    let mut file = OpenOptions::new().write(true).create(true).truncate(true).open(&temporary)
-        .map_err(|error| format!("Não foi possível gravar perfil gráfico temporário: {error}"))?;
-    file.write_all(content.as_bytes()).map_err(|error| error.to_string())?;
-    file.sync_all().map_err(|error| error.to_string())?;
-    drop(file);
-    // Windows não substitui um destino existente em fs::rename; remova somente
-    // o override privado do mesmo jogo/perfil e finalize o novo arquivo.
-    if config_path.exists() {
-        fs::remove_file(&config_path).map_err(|error| format!("Não foi possível substituir perfil gráfico existente: {error}"))?;
-    }
-    fs::rename(&temporary, &config_path).map_err(|error| format!("Não foi possível finalizar perfil gráfico: {error}"))?;
-
-    let mut replaced = false;
-    for argument in &mut prepared.args {
-        if argument.starts_with("--appendconfig=") {
-            *argument = format!("--appendconfig={}", config_path.to_string_lossy());
-            replaced = true;
-            break;
-        }
-    }
-    if !replaced {
-        let insert_at = prepared.args.iter().position(|arg| arg == "-L").unwrap_or(0);
-        prepared.args.insert(insert_at, format!("--appendconfig={}", config_path.to_string_lossy()));
-    }
-    let _ = status_hint; // A interface apresenta a explicação correspondente ao perfil escolhido.
+    super::graphics_runtime::configure(
+        &prepared.program, &mut prepared.args, installation_root,
+        &prepared.platform_id, &prepared.game_path, profile,
+    )?;
     Ok(prepared)
 }
 
 /// Dados transitórios do backend ficam no perfil local do usuário, nunca na raiz do repositório.
 fn local_app_data_root() -> Result<PathBuf, String> {
+    if let Some(path) = std::env::var_os("UGEE_USERDATA_DIR") { return Ok(PathBuf::from(path)); }
     if let Some(path) = std::env::var_os("LOCALAPPDATA") {
         return Ok(PathBuf::from(path).join("UGEE"));
     }

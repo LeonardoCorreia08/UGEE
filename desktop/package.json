@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "node scripts/dev-server.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "tauri": "tauri"
@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",
+    "jsdom": "^26.1.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.6"
   }

@@ -108,3 +108,21 @@ desktop/public/themes/**/videos/
 
 !/teste/validacao/test-install-lifecycle.ps1
 !/teste/validacao/verify-release.ps1
+/userdata/
+/teste/target/
+/teste/userdata/
+/teste/venv-ai/
+/teste/cache/
+/teste/logs/
+*.bak
+
+# AGE live regression sources (not runtime files, caches or evidence).
+!/teste/age/
+!/teste/age/*.py
+!/teste/age/*.rs
+!/teste/age/*.c
+!/teste/desktop/
+!/teste/desktop/*.mjs
+
+# Distribuição do filtro CPU AGE (somente DLL reproduzível incluída).
+!/emuladores/age/cpu/ugee_age_cpu.dll

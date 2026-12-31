@@ -5,18 +5,19 @@ use std::{
     env, fs,
     path::{Path, PathBuf},
     sync::Mutex,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 use ugee_core::{
-    AppState, CorePaths, ExecutionOptions, GameCatalog, GameIdentity, GameQuery,
-    InputProfileCatalog, LaunchSelection, PreparedLaunch, RuntimeBindings, SessionId,
-    SessionSnapshot, StateStore, UgeeCore,
+    AppState, CorePaths, ExecutionOptions, GameCatalog, GameIdentity, GameQuery, SortField, SortDirection,
+    InputProfileCatalog, LaunchSelection, PreparedLaunch, SessionId,
+    ProcessState, SessionSnapshot, StateStore, UgeeCore,
 };
 
 #[path = "../../../emuladores/atari2600/mod.rs"]
 mod atari2600;
 mod remaster;
+mod graphics_runtime;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -129,6 +130,7 @@ struct GameLibraryPage {
     platform_id: String,
     gamelist_path: String,
     catalog_game_count: usize,
+    preview_video_indices: Vec<usize>,
     page: usize,
     page_size: usize,
     total_entries: usize,
@@ -208,6 +210,7 @@ struct SessionStartResult {
 struct DesktopRuntime {
     session_core: Option<UgeeCore>,
     session_config: Option<(PathBuf, PathBuf)>,
+    foreground_session: Option<SessionId>,
 }
 
 fn is_named_config_directory(path: &Path) -> bool {
@@ -251,13 +254,13 @@ fn app_settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 }
 
 fn app_state_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let directory = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| format!("Não foi possível localizar os dados locais do UGEE: {error}"))?;
+    let old = app.path().app_data_dir().map_err(|error| error.to_string())?;
+    let directory = env::var_os("UGEE_USERDATA_DIR").map(PathBuf::from).unwrap_or_else(|| old.clone());
     fs::create_dir_all(&directory)
         .map_err(|error| format!("Não foi possível criar a pasta de dados do UGEE: {error}"))?;
-    Ok(directory.join("state.json"))
+    let target = directory.join("state.json");
+    if !target.exists() && old.join("state.json").is_file() { fs::copy(old.join("state.json"), &target).map_err(|e| e.to_string())?; }
+    Ok(target)
 }
 
 fn open_state_store(app: &tauri::AppHandle) -> Result<StateStore, String> {
@@ -283,38 +286,6 @@ fn current_unix_ms() -> u64 {
         .ok()
         .and_then(|duration| u64::try_from(duration.as_millis()).ok())
         .unwrap_or(0)
-}
-
-fn build_runtime_bindings(
-    app: &tauri::AppHandle,
-    root: Option<&Path>,
-    supplied: BTreeMap<String, String>,
-) -> RuntimeBindings {
-    let mut bindings = RuntimeBindings::new();
-
-    if let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME")) {
-        let value = home.to_string_lossy().into_owned();
-        bindings.insert("HOME", value.clone());
-        bindings.insert("USERPROFILE", value);
-    }
-    if let Some(app_data) = app.path().app_data_dir().ok() {
-        bindings.insert("APPDATA", app_data.to_string_lossy().into_owned());
-    }
-    if let Some(root) = root {
-        bindings.insert("UGEE_ROOT", root.to_string_lossy().into_owned());
-        let config = root.join("config");
-        if config.is_dir() {
-            bindings.insert("CONFIG", config.to_string_lossy().into_owned());
-        }
-    }
-
-    for (key, value) in supplied {
-        if !key.trim().is_empty() {
-            bindings.insert(key, value);
-        }
-    }
-
-    bindings
 }
 
 fn read_saved_root(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
@@ -930,7 +901,7 @@ fn generate_gamelist_from_roms(
         return None;
     }
 
-    let cache_directory = app.path().app_data_dir().ok()?.join("generated-gamelists");
+    let cache_directory = env::var_os("UGEE_USERDATA_DIR").map(PathBuf::from).or_else(|| app.path().app_data_dir().ok())?.join("generated-gamelists");
     fs::create_dir_all(&cache_directory).ok()?;
     let folder_name = rom_directory
         .file_name()
@@ -1249,7 +1220,7 @@ fn load_platform_catalog(
 /// Importa e pesquisa uma gamelist real usando a plataforma selecionada.
 /// Pesquisa, filtros e paginação são executados no núcleo Rust.
 #[tauri::command]
-fn load_platform_games(
+async fn load_platform_games(
     app: tauri::AppHandle,
     systems_path: String,
     settings_path: String,
@@ -1259,6 +1230,8 @@ fn load_platform_games(
     search_text: Option<String>,
     favorites_only: Option<bool>,
     recent_only: Option<bool>,
+    sort_mode: Option<String>,
+    initial_letter: Option<String>,
     page: usize,
 ) -> Result<GameLibraryPage, String> {
     // Recalcula a pasta da plataforma a partir da raiz configurada em cada
@@ -1418,12 +1391,41 @@ fn load_platform_games(
         }
     }
 
+    // Preserve the physical-catalog count and original indices before filtering.
+    let mut catalog_game_count = catalog.stats().games;
+    let initial = initial_letter.as_deref().filter(|v| matches!(*v, "#" | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z"));
+    if let Some(letter) = initial {
+        let mut entries = Vec::new();
+        let mut indices = Vec::new();
+        for (index, entry) in original_indices.iter().copied().zip(catalog.entries.iter()) {
+            let name = entry.name.as_deref().filter(|name| !name.trim().is_empty())
+                .unwrap_or_else(|| entry.path.rsplit(['/', '\\']).next().unwrap_or(&entry.path));
+            let first = name.trim_start().chars().next().map(|ch| ch.to_ascii_uppercase());
+            let matching = if letter == "#" {
+                first.is_some_and(|ch| !ch.is_ascii_alphabetic())
+            } else {
+                first == letter.chars().next()
+            };
+            if matching { entries.push(entry.clone()); indices.push(index); }
+        }
+        catalog.entries = entries;
+        original_indices = indices;
+    }
+    let (sort_by, sort_direction) = match sort_mode.as_deref() {
+        Some("nameAsc") => (SortField::Name, SortDirection::Ascending),
+        Some("nameDesc") => (SortField::Name, SortDirection::Descending),
+        Some("pathAsc") => (SortField::Path, SortDirection::Ascending),
+        Some("pathDesc") => (SortField::Path, SortDirection::Descending),
+        _ => (SortField::Source, SortDirection::Ascending),
+    };
     let query = GameQuery {
         text: search_text.filter(|value| !value.trim().is_empty()),
         page: page.max(1),
         page_size: 40,
         favorites_only: favorites_only.unwrap_or(false),
         recent_only: recent_only.unwrap_or(false),
+        sort_by,
+        sort_direction,
         ..GameQuery::default()
     };
 
@@ -1438,6 +1440,7 @@ fn load_platform_games(
     if result.total_entries == 0
         && !actual_rom_files.is_empty()
         && query.text.is_none()
+        && initial.is_none()
         && !query.favorites_only
         && !query.recent_only
     {
@@ -1450,13 +1453,14 @@ fn load_platform_games(
                     format!("Não foi possível reconstruir o catálogo das ROMs: {error}")
                 })?;
             original_indices = (0..catalog.entries.len()).collect();
+            catalog_game_count = catalog.stats().games;
             result = core
                 .query_games(&catalog, &platform_key, &query)
                 .map_err(|error| error.to_string())?;
         }
     }
 
-    let catalog_game_count = catalog.stats().games;
+    let preview_video_indices = catalog.entries.iter().enumerate().filter(|(_, entry)| entry_kind(entry) == "game" && entry.media.video().is_some()).filter_map(|(i, _)| original_indices.get(i).copied()).collect();
     let entries = result
         .items
         .into_iter()
@@ -1497,6 +1501,7 @@ fn load_platform_games(
         platform_id: catalog.platform_id.clone(),
         gamelist_path: effective_gamelist_path,
         catalog_game_count,
+        preview_video_indices,
         page: result.page,
         page_size: result.page_size,
         total_entries: result.total_entries,
@@ -1509,7 +1514,7 @@ fn load_platform_games(
 /// A leitura é limitada aos índices solicitados pela interface, evitando
 /// carregar todas as imagens da gamelist de uma só vez.
 #[tauri::command]
-fn load_game_carousel_assets(
+async fn load_game_carousel_assets(
     app: tauri::AppHandle,
     systems_path: String,
     settings_path: String,
@@ -1571,7 +1576,7 @@ fn load_game_carousel_assets(
 /// Devolve metadados e uma prévia da entrada selecionada.
 /// O caminho de mídia é relido da gamelist e resolvido por ugee-media.
 #[tauri::command]
-fn load_game_details(
+async fn load_game_details(
     app: tauri::AppHandle,
     systems_path: String,
     settings_path: String,
@@ -1820,8 +1825,30 @@ fn toggle_game_favorite(
     }
 }
 
+// Resolve files directly; never invoke the legacy EmulationStation launcher.
+fn prepare_retroarch(core: &UgeeCore, platform_id: &str, platform_key: &str, game_path: &str, emulator_id: &str, core_id: Option<&str>, root: Option<&Path>, gamelist: &str) -> Result<PreparedLaunch, String> {
+    let root = root.ok_or_else(|| "Raiz UGEE não encontrada.".to_owned())?;
+    let platform = core.platforms().platforms.iter().find(|p| p.stable_key() == platform_key).ok_or_else(|| "Plataforma não encontrada.".to_owned())?;
+    let rom_dir = find_platform_directory(platform, &root.join("roms")).ok_or_else(|| "Pasta de ROMs não encontrada.".to_owned())?;
+    let list_dir = Path::new(gamelist).parent().unwrap_or(&rom_dir);
+    let rom = entry_path_candidates(game_path, &rom_dir, list_dir).into_iter().find(|p| p.is_file()).ok_or_else(|| format!("ROM não encontrada: {game_path}"))?;
+    let program = [root.join("RetroArch"), root.join("emuladores/RetroArch"), root.join("emuladores/retroarch")].into_iter().map(|p| p.join("retroarch.exe")).find(|p| p.is_file()).ok_or_else(|| "RetroArch não encontrado. Instale em RetroArch/ ou emuladores/RetroArch/.".to_owned())?;
+    let core_name = core_id.ok_or_else(|| "Selecione um core Libretro.".to_owned())?;
+    if !core_name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') || core_name.is_empty() { return Err("Nome de core inválido.".to_owned()); }
+    let stem = core_name.strip_suffix("_libretro").unwrap_or(core_name);
+    let stem = stem.to_ascii_lowercase();
+    let filename = format!("{stem}_libretro.dll");
+    let candidates = [
+        program.parent().unwrap_or(root).join("cores").join(&filename),
+        root.join("emuladores").join(platform_id).join(&filename),
+    ];
+    let dll = candidates.into_iter().find(|candidate| candidate.is_file())
+        .ok_or_else(|| format!("Core RetroArch não instalado: {filename}"))?;
+    Ok(PreparedLaunch { platform_id: platform_id.to_owned(), game_path: game_path.to_owned(), emulator_id: emulator_id.to_owned(), core_id: Some(core_name.to_owned()), program: program.to_string_lossy().into_owned(), args: vec!["-L".into(), dll.to_string_lossy().into_owned(), rom.to_string_lossy().into_owned()] })
+}
+
 #[tauri::command]
-fn prepare_game_execution(
+async fn prepare_game_execution(
     app: tauri::AppHandle,
     systems_path: String,
     settings_path: String,
@@ -1831,7 +1858,7 @@ fn prepare_game_execution(
     emulator_id: String,
     core_id: Option<String>,
     runtime_bindings: BTreeMap<String, String>,
-visual_profile: String,
+    visual_profile: String,
 ) -> Result<PreparedLaunch, String> {
     let root = root_from_systems_path(&systems_path);
     let core = open_core_with_state(&app, systems_path, settings_path)?;
@@ -1842,15 +1869,82 @@ visual_profile: String,
     let plan = core
         .plan_launch(&catalog, &platform_key, entry_index, &selection)
         .map_err(|error| error.to_string())?;
-    let bindings = build_runtime_bindings(&app, root.as_deref(), runtime_bindings);
-    let prepared = core
-        .prepare_launch(&plan, &bindings)
-        .map_err(|error| format!("Não foi possível preparar os argumentos: {error}"))?;
-    remaster::apply_graphics_profile(atari2600::resolve_launch(prepared, root.as_deref())?, root.as_deref(), &visual_profile)
+    let _ = runtime_bindings;
+    let prepared = prepare_retroarch(&core, &plan.platform_id, &platform_key, &plan.game_path, &plan.emulator_id, plan.core_id.as_deref(), root.as_deref(), &gamelist_path)?;
+    let prepared = atari2600::resolve_launch(prepared, root.as_deref())?;
+    remaster::apply_graphics_profile(prepared, root.as_deref(), &visual_profile)
+}
+
+/// Restore the already-existing library, never create a second window.
+fn restore_library_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        if let Err(error) = window.show() {
+            eprintln!("UGEE: não foi possível restaurar a janela: {error}");
+        }
+        let _ = window.set_focus();
+    }
+}
+
+/// The native monitor survives WebView visibility changes and polls the real
+/// child session. Only the current foreground session may restore the window.
+fn watch_game_session(app: tauri::AppHandle, session_id: SessionId, age_log: Option<PathBuf>) {
+    drop(tauri::async_runtime::spawn_blocking(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(250));
+            let running = {
+                let state = app.state::<Mutex<DesktopRuntime>>();
+                match state.lock() {
+                    Ok(mut runtime) => {
+                        if runtime.foreground_session != Some(session_id) {
+                            return;
+                        }
+                        if let Some(core) = runtime.session_core.as_mut() {
+                            match core.poll_session(session_id) {
+                                Ok(snapshot) => snapshot.state.is_running(),
+                                Err(error) => {
+                                    eprintln!("UGEE: consulta da sessão falhou: {error}");
+                                    core.get_session(session_id)
+                                        .is_ok_and(|snapshot| snapshot.state.is_running())
+                                }
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    Err(_) => false,
+                }
+            };
+            if !running {
+                break;
+            }
+        }
+        let age_confirmed = age_log.as_ref().map(|log| graphics_runtime::age_shader_loaded(log));
+        let ui_app = app.clone();
+        let result = app.run_on_main_thread(move || {
+            // Keep the guard until the native window has been restored.
+            let state = ui_app.state::<Mutex<DesktopRuntime>>();
+            if let Ok(mut runtime) = state.lock() {
+                if runtime.foreground_session != Some(session_id) {
+                    return;
+                }
+                restore_library_window(&ui_app);
+                runtime.foreground_session = None;
+            } else {
+                restore_library_window(&ui_app);
+            }
+            let _ = ui_app.emit("ugee-game-finished", session_id.0);
+            if let Some(confirmed) = age_confirmed {
+                let _ = ui_app.emit("ugee-age-status", confirmed);
+            }
+        });
+        if let Err(error) = result {
+            eprintln!("UGEE: erro ao retornar à biblioteca: {error}");
+        }
+    }));
 }
 
 #[tauri::command]
-fn start_game_session(
+async fn start_game_session(
     app: tauri::AppHandle,
     desktop_runtime: State<'_, Mutex<DesktopRuntime>>,
     systems_path: String,
@@ -1861,13 +1955,23 @@ fn start_game_session(
     emulator_id: String,
     core_id: Option<String>,
     runtime_bindings: BTreeMap<String, String>,
-visual_profile: String,
+    visual_profile: String,
 ) -> Result<SessionStartResult, String> {
     let requested_paths = (PathBuf::from(&systems_path), PathBuf::from(&settings_path));
     let mut runtime = desktop_runtime
         .lock()
         .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
 
+    // Enforce single execution even if two IPC requests arrive simultaneously.
+    if runtime.foreground_session.is_some() {
+        return Err("Já existe um jogo em execução.".to_owned());
+    }
+    if let Some(core) = runtime.session_core.as_mut() {
+        core.poll_all_sessions().map_err(|error| error.to_string())?;
+        if core.has_active_sessions() {
+            return Err("Já existe um jogo em execução.".to_owned());
+        }
+    }
     let needs_new_core =
         runtime.session_core.is_none() || runtime.session_config.as_ref() != Some(&requested_paths);
 
@@ -1908,22 +2012,126 @@ visual_profile: String,
     let plan = core
         .plan_launch(&catalog, &platform_key, entry_index, &selection)
         .map_err(|error| error.to_string())?;
-    let bindings = build_runtime_bindings(&app, root.as_deref(), runtime_bindings);
-    let prepared = core
-        .prepare_launch(&plan, &bindings)
-        .map_err(|error| format!("Não foi possível preparar a execução: {error}"))?;
-    let prepared = remaster::apply_graphics_profile(atari2600::resolve_launch(prepared, root.as_deref())?, root.as_deref(), &visual_profile)?;
-
-    if prepared.program.trim().is_empty() {
+    let _ = runtime_bindings;
+    let prepared = prepare_retroarch(core, &plan.platform_id, &platform_key, &plan.game_path, &plan.emulator_id, plan.core_id.as_deref(), root.as_deref(), &gamelist_path)?;
+    let base_prepared = atari2600::resolve_launch(prepared, root.as_deref())?;
+    if base_prepared.program.trim().is_empty() {
         return Err("O executável do emulador está vazio.".to_owned());
     }
-
     let mut options = ExecutionOptions::default();
-    options.working_directory = root.clone();
+    options.working_directory = Path::new(&base_prepared.program).parent().map(Path::to_path_buf);
 
-    let session = core
-        .start_session(&prepared, &options)
-        .map_err(|error| format!("O Windows não conseguiu iniciar o emulador: {error}"))?;
+    let wants_age = visual_profile.trim().eq_ignore_ascii_case("evolution");
+    let can_cpu = wants_age && graphics_runtime::cpu_supported(&base_prepared.args);
+    let force_cpu = env::var("UGEE_AGE_BACKEND").is_ok_and(|v| v.eq_ignore_ascii_case("cpu"));
+    let profiles: Vec<&str> = if wants_age {
+        let mut modes = Vec::new();
+        if !force_cpu || !can_cpu { modes.push("evolution"); }
+        if can_cpu { modes.push("evolution_cpu"); }
+        modes.push("original");
+        modes
+    } else { vec![visual_profile.as_str()] };
+
+    let window = app.get_webview_window("main")
+        .ok_or_else(|| "Janela principal do UGEE indisponível.".to_owned())?;
+    let mut hidden = false;
+    let mut reasons = Vec::new();
+    let mut chosen = None;
+    // One controlled attempt per backend: GPU, then software-frame filter,
+    // then the original game. Never run two RetroArch processes concurrently.
+    for mode in profiles {
+        let prepared = match remaster::apply_graphics_profile(base_prepared.clone(), root.as_deref(), mode) {
+            Ok(value) => value,
+            Err(error) if wants_age && mode != "original" => {
+                reasons.push(error);
+                continue;
+            }
+            Err(error) => {
+                if hidden { restore_library_window(&app); }
+                return Err(error);
+            }
+        };
+        let enhanced = wants_age && mode != "original";
+        let age_log = if enhanced {
+            prepared.args.iter().find_map(|arg| arg.strip_prefix("--log-file="))
+                .map(PathBuf::from).filter(|path| {
+                    match std::fs::remove_file(path) {
+                        Ok(()) => true,
+                        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+                    }
+                })
+        } else { None };
+        if !hidden {
+            window.hide().map_err(|error| format!("Não foi possível ocultar a biblioteca: {error}"))?;
+            hidden = true;
+        }
+        let mut session = match core.start_session(&prepared, &options) {
+            Ok(value) => value,
+            Err(error) if enhanced => {
+                reasons.push(format!("Falha ao iniciar {mode}: {error}"));
+                continue;
+            }
+            Err(error) => {
+                restore_library_window(&app);
+                return Err(format!("O Windows não conseguiu iniciar o emulador: {error}"));
+            }
+        };
+        // Check only the initial startup. A legitimate dark game screen or a
+        // normal exit is not grounds to terminate a running emulation session.
+        if enhanced {
+            if let Some(path) = age_log.as_ref() {
+                let started = std::time::Instant::now();
+                let mut retry_backend = false;
+                loop {
+                    let log = graphics_runtime::inspect_log(path);
+                    let polled = match core.poll_session(session.id) {
+                        Ok(value) => value,
+                        Err(error) => { reasons.push(format!("Não foi possível consultar a inicialização AGE: {error}")); break; }
+                    };
+                    session = polled;
+                    let clean_exit = matches!(session.state, ProcessState::Exited { code: Some(0) } | ProcessState::Terminated { .. });
+                    let decision = graphics_runtime::startup_decision(log,
+                        session.state.is_running(), clean_exit, mode == "evolution_cpu",
+                        started.elapsed().as_millis() as u64, !can_cpu);
+                    match decision {
+                        graphics_runtime::StartupDecision::Wait => std::thread::sleep(Duration::from_millis(100)),
+                        graphics_runtime::StartupDecision::Continue => break,
+                        graphics_runtime::StartupDecision::Retry => {
+                            if session.state.is_running() {
+                                match core.terminate_session(session.id) {
+                                    Ok(stopped) if !stopped.state.is_running() => session = stopped,
+                                    _ => {
+                                        reasons.push("AGE: não foi possível finalizar o emulador para tentar outro backend. Feche o RetroArch normalmente.".into());
+                                        break;
+                                    }
+                                }
+                            }
+                            reasons.push(format!("AGE: inicialização {mode} incompatível ou sem confirmação gráfica."));
+                            let _ = core.forget_session(session.id);
+                            retry_backend = true;
+                            break;
+                        }
+                    }
+                }
+                // An explicit retry must not reuse a completed session. If the
+                // user quit normally, return that session without auto-relaunch.
+                if retry_backend { continue; }
+            }
+        }
+        let backend_warning = if wants_age && mode == "original" {
+            Some("AGE indisponível nesta configuração; o jogo foi iniciado em Original para evitar tela preta.".to_owned())
+        } else if mode == "evolution_cpu" {
+            Some("AGE em execução pela CPU (GPU não utilizada).".to_owned())
+        } else if !reasons.is_empty() {
+            Some(reasons.join(" "))
+        } else { None };
+        chosen = Some((prepared, session, age_log, backend_warning));
+        break;
+    }
+    let Some((prepared, session, age_log, backend_warning)) = chosen else {
+        if hidden { restore_library_window(&app); }
+        return Err(format!("Não foi possível iniciar o jogo: {}", reasons.join(" ")));
+    };
 
     let persistence_warning = core
         .state_mut()
@@ -1938,6 +2146,14 @@ visual_profile: String,
         })
         .map(|error| format!("O jogo iniciou, mas o histórico não foi salvo: {error}"));
 
+    let persistence_warning = match (backend_warning, persistence_warning) {
+        (Some(first), Some(second)) => Some(format!("{first} {second}")),
+        (first, second) => first.or(second),
+    };
+    let session_id = session.id;
+    runtime.foreground_session = Some(session_id);
+    drop(runtime);
+    watch_game_session(app, session_id, age_log);
     Ok(SessionStartResult {
         session,
         persistence_warning,
@@ -1945,7 +2161,7 @@ visual_profile: String,
 }
 
 #[tauri::command]
-fn list_game_sessions(
+async fn list_game_sessions(
     desktop_runtime: State<'_, Mutex<DesktopRuntime>>,
 ) -> Result<Vec<SessionSnapshot>, String> {
     let mut runtime = desktop_runtime
@@ -1958,7 +2174,7 @@ fn list_game_sessions(
 }
 
 #[tauri::command]
-fn terminate_game_session(
+async fn terminate_game_session(
     desktop_runtime: State<'_, Mutex<DesktopRuntime>>,
     session_id: u64,
 ) -> Result<SessionSnapshot, String> {
@@ -1974,7 +2190,7 @@ fn terminate_game_session(
 }
 
 #[tauri::command]
-fn forget_game_session(
+async fn forget_game_session(
     desktop_runtime: State<'_, Mutex<DesktopRuntime>>,
     session_id: u64,
 ) -> Result<(), String> {
