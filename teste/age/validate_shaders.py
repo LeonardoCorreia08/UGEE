@@ -7,7 +7,7 @@ from generate_shaders import ROOT
 subprocess.run([sys.executable, str(Path(__file__).with_name("generate_shaders.py")), "--check"], check=True)
 with tempfile.TemporaryDirectory() as tmp:
     tmp=Path(tmp)
-    for name, version in (("ugee-live",130),("ugee-age-safe",120)):
+    for name, version in (("ugee-live",130),("ugee-age-safe",120),("ugee-hd-safe",120),("ugee-crt-safe",120)):
         slang=(ROOT/f"{name}.slang").read_text()
         shared, rest=slang.split("#pragma stage vertex")
         vertex, fragment=rest.split("#pragma stage fragment")
@@ -27,5 +27,5 @@ for fmt in ("glsl","slang"):
         assert p.is_file()
         if name=="evolution":
             assert "ugee-age-safe." in p.read_text() and "scale_type" not in p.read_text()
-        else: assert f'UGEE_MODE = "{mode}.0"' in p.read_text()
+        else: assert f"ugee-{name}-safe." in p.read_text() and "scale_type" not in p.read_text() and "UGEE_MODE" not in p.read_text()
 print("PASS: six self-contained presets")

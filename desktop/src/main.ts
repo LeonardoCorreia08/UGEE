@@ -1106,6 +1106,7 @@ function openSelectedPlatform(): void {
   }
   setConsoleScreen("games");
   closeConsoleOverlays();
+  scheduleLaunchPreload();
   focusSelected();
 }
 
@@ -1267,6 +1268,7 @@ function setPlatformSelection(platform: PlatformSummary): boolean {
   if (gameSession.blocked) return false;
   if (state.selectedPlatformKey === platform.stableKey) return false;
 
+  cancelLaunchPreload();
   state.selectedPlatformKey = platform.stableKey;
   launchEmulatorSelect.replaceChildren();
   launchCoreSelect.replaceChildren();
@@ -1774,6 +1776,7 @@ async function loadPlatformGames(gamelistPath: string, page: number, selectLastE
     state.selectedGameIndex = initialEntry?.originalIndex ?? null;
     restoreVisualProfileSelection();
     state.gamesBusy = false;
+    scheduleLaunchPreload();
     pendingPageTurn = false;
     gameCarouselHost.setAttribute("aria-busy", "false");
     statusMessage(String(result.totalEntries) + " resultado(s) · " + String(result.catalogGameCount) + " jogo(s) no catálogo.");
@@ -2012,6 +2015,7 @@ function selectGameEntry(entryIndex: number, keepDrawer = false): void {
   if (!entry) return;
   state.selectedGameIndex = entry.originalIndex;
   restoreVisualProfileSelection();
+  scheduleLaunchPreload();
   if (!keepDrawer) setGameListOpen(false);
   renderGamePage();
   if (keepDrawer) {
@@ -2156,6 +2160,7 @@ function renderLaunchControls(kind: "game" | "folder"): void {
   refreshLaunchCoreOptions();
   if (selectedEmulator()?.cores.includes(previousCore)) launchCoreSelect.value = previousCore;
   updatePrepareLaunchButton();
+  scheduleLaunchPreload();
 }
 
 function appendLaunchWarning(warning: LaunchWarningSummary): void {
@@ -2541,6 +2546,55 @@ function currentLaunchArguments(): {
   };
 }
 
+// Debounced speculative request. A never waits for preload.
+let primeTimer: number | undefined;
+let primeActiveKey: string | null = null;
+let primeActiveGeneration = -1;
+let primePending: { key: string; args: NonNullable<ReturnType<typeof currentLaunchArguments>> } | null = null;
+let lastPrimeKey: string | null = null;
+let primeGeneration = 0;
+function cancelLaunchPreload(): void {
+  if (primeTimer !== undefined) window.clearTimeout(primeTimer);
+  primeTimer = undefined;
+  primePending = null;
+  lastPrimeKey = null;
+  primeGeneration++;
+}
+function scheduleLaunchPreload(): void {
+  if (gameSession.blocked || state.gamesBusy || workspace.dataset.view !== "library") return;
+  let args: ReturnType<typeof currentLaunchArguments>;
+  try { args = currentLaunchArguments(); } catch { return; }
+  if (!args) return;
+  const key = JSON.stringify([args.systemsPath,args.settingsPath,args.platformKey,args.gamelistPath,args.entryIndex,args.emulatorId,args.coreId]);
+  if (key === primePending?.key) return;
+  if ((key === lastPrimeKey && primeActiveKey === null) || (key === primeActiveKey && primeActiveGeneration === primeGeneration)) {
+    if (primeTimer !== undefined) window.clearTimeout(primeTimer);
+    primeTimer = undefined; primePending = null; return;
+  }
+  primePending = { key, args };
+  if (primeTimer !== undefined) window.clearTimeout(primeTimer);
+  primeTimer = window.setTimeout(runLaunchPreload, 140);
+}
+async function runLaunchPreload(): Promise<void> {
+  primeTimer = undefined;
+  if (gameSession.blocked || primeActiveKey !== null || !primePending) return;
+  const pending = primePending;
+  primePending = null;
+  const generation = primeGeneration;
+  primeActiveKey = pending.key;
+  primeActiveGeneration = generation;
+  try {
+    const result = await invoke<boolean>("prime_game_launch", pending.args);
+    if (generation === primeGeneration) lastPrimeKey = result ? pending.key : null;
+  } catch { lastPrimeKey = null; }
+  finally {
+    primeActiveKey = null;
+    if (primePending && !gameSession.blocked) {
+      if (primeTimer !== undefined) window.clearTimeout(primeTimer);
+      primeTimer = window.setTimeout(runLaunchPreload, 140);
+    }
+  }
+}
 async function prepareFinalExecution(): Promise<void> {
   try {
     const args = currentLaunchArguments();
@@ -2582,6 +2636,7 @@ function restoreAfterGame(): void {
   startGameButton.disabled = !state.preparedLaunch;
   startGameButton.classList.remove("loading");
   updatePlayButton();
+  scheduleLaunchPreload();
   if (sessionPreviewReload && state.selectedGameIndex !== null) {
     sessionPreviewReload = false;
     void loadGameDetails(state.selectedGameIndex);
@@ -2602,6 +2657,7 @@ async function startSelectedGame(): Promise<void> {
   catch (error) { showToast(String(error), true); return; }
   if (!args) { showToast("Selecione um jogo e um emulador.", true); return; }
   if (!gameSession.begin()) return;
+  cancelLaunchPreload();
   gamepadEdges.suspend();
   sessionPreviewReload = true;
   state.detailsRequestId += 1; // stale media responses cannot restart sound
@@ -3038,6 +3094,7 @@ function configureNavigation(): void {
       if (gameSession.blocked) return;
       if (calibration) cancelCalibration();
       pendingLaunchRequest = null;
+      cancelLaunchPreload();
       closeConsoleOverlays();
       const target = button.dataset.nav;
       if (!target || !["library", "platforms", "sessions", "settings"].includes(target)) return;
@@ -3106,10 +3163,11 @@ async function initialize(): Promise<void> {
       void loadPlatformGames(state.gamelistPath, state.gamePage.page + 1);
     }
   });
-  launchEmulatorSelect.addEventListener("change", refreshLaunchCoreOptions);
+  launchEmulatorSelect.addEventListener("change", () => { refreshLaunchCoreOptions(); scheduleLaunchPreload(); });
   launchCoreSelect.addEventListener("change", () => {
     clearLaunchPlan();
     updatePrepareLaunchButton();
+    scheduleLaunchPreload();
   });
   prepareLaunchButton.addEventListener("click", () => void prepareLaunch());
   prepareExecutionButton.addEventListener("click", () => void prepareFinalExecution());

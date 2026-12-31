@@ -34,6 +34,8 @@ jobs:
           mkdir -p teste/target
           rustc --edition=2024 --test teste/age/runtime_tests.rs -o teste/target/age-runtime-tests.exe
           ./teste/target/age-runtime-tests.exe
+          rustc --edition=2024 --test teste/age/preload_tests.rs -o teste/target/age-preload-tests.exe
+          ./teste/target/age-preload-tests.exe
       - name: Build desktop
         working-directory: desktop
         run: |
@@ -65,3 +67,4 @@ jobs:
           /tmp/age-cpu-test
           python teste/age/validate_shaders.py
           python teste/age/test_shader_render.py
+          python teste/age/test_presentation_render.py

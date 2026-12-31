@@ -29,7 +29,7 @@ subprocess.run(["gcc","-std=c11","-O2","-shared","-fPIC",str(root/"teste/age/syn
 subprocess.run(["rustc","--edition=2024",str(root/"teste/age/retroarch_fixture.rs"),"-o",str(fixture)],check=True)
 rom=out/"synthetic.bin";rom.write_bytes(b"UGEE synthetic test content")
 env=os.environ.copy();env["HOME"]=str(out);env["LIBGL_ALWAYS_SOFTWARE"]="1"
-for driver in ("gl","glcore"):
+for driver in os.environ.get("AGE_TEST_DRIVERS","gl,glcore").split(","):
     cfg=ra/"retroarch.cfg"
     base=f'''video_driver = "{driver}"
 video_context_driver = "x"
@@ -70,10 +70,11 @@ savefile_directory = "{out}"
             assert "UGEE AGE CPU" in log and "SoftFilter" in log,log[-4000:]
         elif profile!="original":
             if driver=="gl":
-                assert ("Using GLSL version 120" if profile=="evolution" else "Using GLSL version 130") in log and "Loaded 1 program(s)" in log,log[-4000:]
+                assert "Using GLSL version 120" in log and "Loaded 1 program(s)" in log,log[-4000:]
             else:
-                assert ("ugee-age-safe.slang" if profile=="evolution" else "ugee-live.slang") in log and "Failed to" not in "\n".join(l for l in log.splitlines() if "Slang" in l or "Shader" in l),log[-4000:]
+                assert ({"evolution":"ugee-age-safe.slang","aprimorado_hd":"ugee-hd-safe.slang","crt_classic":"ugee-crt-safe.slang"}[profile]) in log and "Failed to" not in "\n".join(l for l in log.splitlines() if "Slang" in l or "Shader" in l),log[-4000:]
         images[profile]=np.asarray(Image.open(png).convert("RGB"))
+        assert np.unique(images[profile].reshape(-1,3),axis=0).shape[0] >= 4, f"Flat/corrupt output: {driver} {profile}"
     for p in ("aprimorado_hd","crt_classic","evolution","evolution_cpu"):
         if p=="evolution_cpu" and images["original"].shape!=images[p].shape:
             h,w=images["original"].shape[:2]
@@ -86,5 +87,5 @@ savefile_directory = "{out}"
     assert not np.array_equal(images["evolution"],images["crt_classic"])
     # Output pixels from a constant synthetic region must not change in AGE.
     assert np.array_equal(images["original"][30:60,30:60],images["evolution"][30:60,30:60])
-print("PASS: 10 real RetroArch sessions; 4 independent profiles and CPU fallback; unchanged global config; actual filtered screenshot output")
+print("PASS: requested real RetroArch sessions; 4 independent profiles and CPU fallback; unchanged global config; actual filtered screenshot output")
 print("Evidence:",out)

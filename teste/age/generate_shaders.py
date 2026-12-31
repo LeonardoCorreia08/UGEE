@@ -210,11 +210,49 @@ void main() {
                              params.OutputSize.xy), 1.0);
 }
 '''
+# HD and CRT use separate, history-free direct-to-viewport passes.
+# A missing size uniform is not a reason to discard the source frame.
+PRESENTATION_PREFIX = r"""
+vec3 pixel(vec2 p, vec2 size, vec2 texSize) {
+    return READ_SOURCE((clamp(p, vec2(0.0), size - vec2(1.0)) + 0.5) / texSize);
+}
+vec3 enhance(vec2 uv, vec2 size, vec2 texSize, vec2 outputSize) {
+    if (min(size.x,size.y) < 1.0 || min(texSize.x,texSize.y) < 1.0 ||
+        size.x > texSize.x || size.y > texSize.y ||
+        min(outputSize.x,outputSize.y) < 1.0)
+        return READ_SOURCE(uv);
+    vec2 pos = clamp(uv * texSize, vec2(0.0), size - vec2(0.0001));
+    vec2 cell = floor(pos);
+    vec2 local = fract(pos) - 0.5;
+    vec2 scale = outputSize / size;
+    vec3 c = pixel(cell, size, texSize);
+    if (min(scale.x, scale.y) <= 1.01) return c;
+"""
+HD_ALGORITHM = PRESENTATION_PREFIX + r"""
+    vec2 dir = sign(local);
+    vec3 h = pixel(cell + vec2(dir.x, 0.0), size, texSize);
+    vec3 v = pixel(cell + vec2(0.0, dir.y), size, texSize);
+    vec3 d = pixel(cell + dir, size, texSize);
+    vec2 w = clamp((abs(local) - 0.5) * min(max(scale, vec2(1.0)), vec2(2.0)) + 0.5, 0.0, 0.5);
+    return mix(mix(c, h, w.x), mix(v, d, w.x), w.y);
+}
+"""
+CRT_ALGORITHM = PRESENTATION_PREFIX + r"""
+    float scan = 1.0 - 0.18 * smoothstep(0.10, 0.50, abs(local.y));
+    float stripe = mod(floor(pos.x * scale.x), 3.0);
+    vec3 mask = stripe < 1.0 ? vec3(1.0, 0.91, 0.91) :
+                stripe < 2.0 ? vec3(0.91, 1.0, 0.91) : vec3(0.91, 0.91, 1.0);
+    return c * mix(1.0, scan, smoothstep(1.5, 3.0, scale.y)) * mask;
+}
+"""
 def generated():
     yield "ugee-live.glsl", GLSL
     yield "ugee-live.slang", SLANG
     yield "ugee-age-safe.glsl", SAFE_GLSL
     yield "ugee-age-safe.slang", SAFE_SLANG
+    for name, algorithm in (("hd", HD_ALGORITHM), ("crt", CRT_ALGORITHM)):
+        yield f"ugee-{name}-safe.glsl", SAFE_GLSL.replace(SAFE_ALGORITHM, algorithm)
+        yield f"ugee-{name}-safe.slang", SAFE_SLANG.replace(SAFE_ALGORITHM, algorithm)
     for ext in ("glsl", "slang"):
         yield f"ugee-evolution.{ext}p", f'''# UGEE AGE direct viewport compatibility pass
 shaders = "1"
@@ -222,15 +260,12 @@ shader0 = "ugee-age-safe.{ext}"
 filter_linear0 = "false"
 wrap_mode0 = "clamp_to_edge"
 '''
-        for name, mode in (("hd", 0), ("crt", 1)):
-            yield f"ugee-{name}.{ext}p", f'''# UGEE {name} - standalone live preset
+        for name in ("hd", "crt"):
+            yield f"ugee-{name}.{ext}p", f'''# UGEE {name} - direct viewport compatibility pass
 shaders = "1"
-shader0 = "ugee-live.{ext}"
+shader0 = "ugee-{name}-safe.{ext}"
 filter_linear0 = "false"
 wrap_mode0 = "clamp_to_edge"
-scale_type0 = "viewport"
-scale0 = "1.0"
-UGEE_MODE = "{mode}.0"
 '''
 if __name__ == "__main__":
     import sys

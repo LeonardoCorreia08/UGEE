@@ -1,8 +1,5 @@
-# UGEE crt - standalone live preset
+# UGEE crt - direct viewport compatibility pass
 shaders = "1"
-shader0 = "ugee-live.glsl"
+shader0 = "ugee-crt-safe.glsl"
 filter_linear0 = "false"
 wrap_mode0 = "clamp_to_edge"
-scale_type0 = "viewport"
-scale0 = "1.0"
-UGEE_MODE = "1.0"

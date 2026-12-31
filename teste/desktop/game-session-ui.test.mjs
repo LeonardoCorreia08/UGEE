@@ -32,7 +32,7 @@ w.navigator.getGamepads=()=>[{connected:true, id:"Mock Standard Pad", mapping:"s
 const platform={stableKey:"demo", id:"nes", name:"Plataforma de teste", themeId:"nes", romDirectory:"D:/UGEE/roms/demo", gamelistPath:"D:/UGEE/demo.xml", gamelistGenerated:false, acceptedExtensions:[".nes"], romFileCount:1, emulatorCount:1, coreCount:1, emulators:[{id:"libretro",cores:["nestopia"]}], romPathTemplate:"roms/demo"};
 const entry={originalIndex:0,kind:"game",name:"ROM de teste",path:"./demo.nes",description:"Demo",isFavorite:false,isRecent:false,hasImage:false,hasVideo:true,hasMarquee:false,hasFanart:false};
 const detail={...entry,mediaAssets:[],imageDataUrl:null,screenshotDataUrl:null,fanartDataUrl:null,videoDataUrl:"data:video/mp4;base64,AAAA"};
-let startedProfiles=[], offlineJobs=0, detailsRequests=0, pendingDetail, startRequests=0, pendingStart, rejectStart, sessions=[], listenerCallback, callbacks=new Map(), nextCB=0;
+let startedProfiles=[], offlineJobs=0, detailsRequests=0, pendingDetail, primeRequests=0, pendingPrime, startRequests=0, pendingStart, rejectStart, sessions=[], listenerCallback, callbacks=new Map(), nextCB=0;
 w.__TAURI_INTERNALS__={
  transformCallback(callback){const id=++nextCB; callbacks.set(id,callback);return id},
  invoke(command,args){
@@ -51,6 +51,9 @@ w.__TAURI_INTERNALS__={
    case "start_evolution_remaster":
    case "get_evolution_remaster_status":
    case "activate_evolution_remaster": offlineJobs++; throw new Error("AGE must not use offline remaster");
+   case "prime_game_launch":
+     primeRequests++; assert.equal(args.entryIndex,0);
+     return new Promise(resolve=>{pendingPrime=resolve;});
    case "start_game_session":
      startedProfiles.push(args.visualProfile);
      startRequests++;
@@ -67,6 +70,8 @@ w.__TAURI_INTERNALS__={
 try {
  w.eval(script);
  await until(()=>detailsRequests===1 && plays>0);
+ await until(()=>primeRequests===1);
+ assert.equal(startRequests,0,"preload never launches an emulator");
  assert.equal(video.muted,false);
  w.document.getElementById("console-enter-platform").click();
  await until(()=>detailsRequests===2);
@@ -99,6 +104,8 @@ try {
  // A physical gamepad button has no loaded custom profile.
  gamepadButtons[0].pressed=true;
  await until(()=>startRequests===1);
+ assert.equal(primeRequests,1,"A does not await pending preload");
+ pendingPrime(true);
  a.click(); w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",repeat:true,cancelable:true}));
  pendingDetail(detail);
  await wait(50);
@@ -129,5 +136,5 @@ try {
  assert.deepEqual(startedProfiles,["evolution","evolution"]);
  assert.equal(offlineJobs,0);
  assert.deepEqual(err,[]);
- console.log("PASS: AGE selected through central X menu/left/B/A, no offline job, built UI, gamepad A without profile, late video, duplicate click, PID hidden, exit and same selection, launch error recovery");
+ console.log("PASS: nonblocking speculative preload, AGE selected through central X menu/left/B/A, no offline job, built UI, gamepad A without profile, late video, duplicate click, PID hidden, exit and same selection, launch error recovery");
 } finally {dom.window.close()}

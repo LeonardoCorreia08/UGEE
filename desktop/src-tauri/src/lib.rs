@@ -4,7 +4,7 @@ use std::{
     collections::BTreeMap,
     env, fs,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{Mutex, atomic::{AtomicBool, AtomicU64, Ordering}},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{Emitter, Manager, State};
@@ -18,6 +18,7 @@ use ugee_core::{
 mod atari2600;
 mod remaster;
 mod graphics_runtime;
+mod launch_preload;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -210,7 +211,34 @@ struct SessionStartResult {
 struct DesktopRuntime {
     session_core: Option<UgeeCore>,
     session_config: Option<(PathBuf, PathBuf)>,
+    session_config_stamp: Option<Vec<launch_preload::FileStamp>>,
     foreground_session: Option<SessionId>,
+}
+
+// Speculation is separate from the session mutex. A never waits for warmup.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct LaunchKey {
+    systems_path: String, settings_path: String, platform_key: String,
+    gamelist_path: String, entry_index: usize, emulator_id: String, core_id: Option<String>,
+}
+struct PrimedLaunch {
+    key: LaunchKey, prepared: PreparedLaunch, game_name: Option<String>,
+    stamps: Vec<launch_preload::FileStamp>,
+}
+#[derive(Default)]
+struct LaunchPreload {
+    cached: Mutex<Option<PrimedLaunch>>, busy: AtomicBool, epoch: AtomicU64,
+}
+struct PrimeGuard<'a>(&'a AtomicBool);
+impl Drop for PrimeGuard<'_> {
+    fn drop(&mut self) { self.0.store(false, Ordering::Release); }
+}
+impl LaunchPreload {
+    fn take(&self, key: &LaunchKey) -> Option<PrimedLaunch> {
+        self.epoch.fetch_add(1, Ordering::AcqRel);
+        let candidate = self.cached.try_lock().ok()?.take()?;
+        (candidate.key == *key && candidate.stamps.iter().all(launch_preload::FileStamp::unchanged)).then_some(candidate)
+    }
 }
 
 fn is_named_config_directory(path: &Path) -> bool {
@@ -1847,6 +1875,49 @@ fn prepare_retroarch(core: &UgeeCore, platform_id: &str, platform_key: &str, gam
     Ok(PreparedLaunch { platform_id: platform_id.to_owned(), game_path: game_path.to_owned(), emulator_id: emulator_id.to_owned(), core_id: Some(core_name.to_owned()), program: program.to_string_lossy().into_owned(), args: vec!["-L".into(), dll.to_string_lossy().into_owned(), rom.to_string_lossy().into_owned()] })
 }
 
+fn prepare_base_launch(core: &UgeeCore, key: &LaunchKey, root: Option<&Path>) -> Result<(PreparedLaunch, Option<String>), String> {
+    let catalog = core.load_game_catalog(&key.platform_key, &key.gamelist_path).map_err(|error| error.to_string())?;
+    let game_name = catalog.entries.get(key.entry_index).and_then(|entry| entry.name.clone());
+    let selection = LaunchSelection::new(key.emulator_id.clone(), key.core_id.clone());
+    let plan = core.plan_launch(&catalog, &key.platform_key, key.entry_index, &selection).map_err(|error| error.to_string())?;
+    let prepared = prepare_retroarch(core, &plan.platform_id, &key.platform_key, &plan.game_path, &plan.emulator_id, plan.core_id.as_deref(), root, &key.gamelist_path)?;
+    Ok((prepared, game_name))
+}
+
+#[tauri::command]
+async fn prime_game_launch(
+    app: tauri::AppHandle, systems_path: String, settings_path: String,
+    platform_key: String, gamelist_path: String, entry_index: usize,
+    emulator_id: String, core_id: Option<String>,
+) -> Result<bool, String> {
+    let key = LaunchKey { systems_path, settings_path, platform_key, gamelist_path, entry_index, emulator_id, core_id };
+    tauri::async_runtime::spawn_blocking(move || {
+        let preload = app.state::<LaunchPreload>();
+        if preload.busy.swap(true, Ordering::AcqRel) { return Ok(false); }
+        let _guard = PrimeGuard(&preload.busy);
+        let epoch = preload.epoch.load(Ordering::Acquire);
+        let cancelled = || preload.epoch.load(Ordering::Acquire) != epoch;
+        let Some(mut stamps) = launch_preload::stamps(&[&key.systems_path, &key.settings_path, &key.gamelist_path]) else { return Ok(false); };
+        let root = root_from_systems_path(&key.systems_path);
+        let core = UgeeCore::open(CorePaths::new(key.systems_path.clone(), key.settings_path.clone())).map_err(|e| e.to_string())?;
+        let (prepared, game_name) = prepare_base_launch(&core, &key, root.as_deref())?;
+        let Some(core_path) = prepared.args.get(1) else { return Ok(false); };
+        let Some(rom_path) = prepared.args.get(2) else { return Ok(false); };
+        let (program, core_path, rom_path) = (prepared.program.clone(), core_path.clone(), rom_path.clone());
+        let Some(binary_stamps) = launch_preload::stamps(&[&program, &core_path, &rom_path]) else { return Ok(false); };
+        stamps.extend(binary_stamps);
+        if cancelled() || !stamps.iter().all(launch_preload::FileStamp::unchanged) { return Ok(false); }
+        {
+            let mut cached = preload.cached.lock().map_err(|_| "Cache de inicialização indisponível.".to_owned())?;
+            if cancelled() { return Ok(false); }
+            *cached = Some(PrimedLaunch { key, prepared, game_name, stamps });
+        }
+        const MIB: u64 = 1024 * 1024;
+        launch_preload::warm_files(&[(&program, 16*MIB), (&core_path, 24*MIB), (&rom_path, 24*MIB)], cancelled);
+        Ok(true)
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn prepare_game_execution(
     app: tauri::AppHandle,
@@ -1957,7 +2028,11 @@ async fn start_game_session(
     runtime_bindings: BTreeMap<String, String>,
     visual_profile: String,
 ) -> Result<SessionStartResult, String> {
+    let launch_started = std::time::Instant::now();
+    let key = LaunchKey { systems_path: systems_path.clone(), settings_path: settings_path.clone(), platform_key: platform_key.clone(), gamelist_path, entry_index, emulator_id, core_id };
+    let primed = app.state::<LaunchPreload>().take(&key);
     let requested_paths = (PathBuf::from(&systems_path), PathBuf::from(&settings_path));
+    let config_stamp = launch_preload::stamps(&[&systems_path, &settings_path]);
     let mut runtime = desktop_runtime
         .lock()
         .map_err(|_| "O gerenciador de sessões do UGEE está indisponível.".to_owned())?;
@@ -1973,7 +2048,7 @@ async fn start_game_session(
         }
     }
     let needs_new_core =
-        runtime.session_core.is_none() || runtime.session_config.as_ref() != Some(&requested_paths);
+        runtime.session_core.is_none() || runtime.session_config.as_ref() != Some(&requested_paths) || runtime.session_config_stamp != config_stamp;
 
     if needs_new_core {
         if runtime
@@ -1993,6 +2068,7 @@ async fn start_game_session(
             settings_path.clone(),
         )?);
         runtime.session_config = Some(requested_paths);
+        runtime.session_config_stamp = config_stamp;
     }
 
     let root = root_from_systems_path(&systems_path);
@@ -2001,19 +2077,13 @@ async fn start_game_session(
         .as_mut()
         .ok_or_else(|| "O núcleo de sessões não foi inicializado.".to_owned())?;
 
-    let catalog = core
-        .load_game_catalog(&platform_key, &gamelist_path)
-        .map_err(|error| error.to_string())?;
-    let game_name = catalog
-        .entries
-        .get(entry_index)
-        .and_then(|entry| entry.name.clone());
-    let selection = LaunchSelection::new(emulator_id, core_id);
-    let plan = core
-        .plan_launch(&catalog, &platform_key, entry_index, &selection)
-        .map_err(|error| error.to_string())?;
+    let preloaded = primed.is_some();
+    let (prepared, game_name) = if let Some(primed) = primed {
+        (primed.prepared, primed.game_name)
+    } else {
+        prepare_base_launch(core, &key, root.as_deref())?
+    };
     let _ = runtime_bindings;
-    let prepared = prepare_retroarch(core, &plan.platform_id, &platform_key, &plan.game_path, &plan.emulator_id, plan.core_id.as_deref(), root.as_deref(), &gamelist_path)?;
     let base_prepared = atari2600::resolve_launch(prepared, root.as_deref())?;
     if base_prepared.program.trim().is_empty() {
         return Err("O executável do emulador está vazio.".to_owned());
@@ -2022,12 +2092,23 @@ async fn start_game_session(
     options.working_directory = Path::new(&base_prepared.program).parent().map(Path::to_path_buf);
 
     let wants_age = visual_profile.trim().eq_ignore_ascii_case("evolution");
+    let wants_presentation = matches!(visual_profile.trim().to_ascii_lowercase().as_str(), "aprimorado_hd" | "crt_classic");
+    let wants_enhancement = wants_age || wants_presentation;
     let can_cpu = wants_age && graphics_runtime::cpu_supported(&base_prepared.args);
     let force_cpu = env::var("UGEE_AGE_BACKEND").is_ok_and(|v| v.eq_ignore_ascii_case("cpu"));
     let profiles: Vec<&str> = if wants_age {
         let mut modes = Vec::new();
         if !force_cpu || !can_cpu { modes.push("evolution"); }
         if can_cpu { modes.push("evolution_cpu"); }
+        modes.push("original");
+        modes
+    } else if wants_presentation {
+        let mut modes = vec![visual_profile.as_str()];
+        if graphics_runtime::cpu_supported(&base_prepared.args) {
+            modes.push(if visual_profile.trim().eq_ignore_ascii_case("aprimorado_hd") {
+                "aprimorado_hd_gl"
+            } else { "crt_classic_gl" });
+        }
         modes.push("original");
         modes
     } else { vec![visual_profile.as_str()] };
@@ -2039,10 +2120,13 @@ async fn start_game_session(
     let mut chosen = None;
     // One controlled attempt per backend: GPU, then software-frame filter,
     // then the original game. Never run two RetroArch processes concurrently.
+    let mut attempted_gl = false;
     for mode in profiles {
+        let gl_retry = matches!(mode, "aprimorado_hd_gl" | "crt_classic_gl");
+        if gl_retry && attempted_gl { continue; }
         let prepared = match remaster::apply_graphics_profile(base_prepared.clone(), root.as_deref(), mode) {
             Ok(value) => value,
-            Err(error) if wants_age && mode != "original" => {
+            Err(error) if wants_enhancement && mode != "original" => {
                 reasons.push(error);
                 continue;
             }
@@ -2051,7 +2135,10 @@ async fn start_game_session(
                 return Err(error);
             }
         };
-        let enhanced = wants_age && mode != "original";
+        if wants_presentation && prepared.args.iter().any(|arg| arg.starts_with("--set-shader=") && arg.ends_with(".glslp")) {
+            attempted_gl = true;
+        }
+        let enhanced = wants_enhancement && mode != "original";
         let age_log = if enhanced {
             prepared.args.iter().find_map(|arg| arg.strip_prefix("--log-file="))
                 .map(PathBuf::from).filter(|path| {
@@ -2065,6 +2152,7 @@ async fn start_game_session(
             window.hide().map_err(|error| format!("Não foi possível ocultar a biblioteca: {error}"))?;
             hidden = true;
         }
+        let prepared_ms = launch_started.elapsed().as_millis();
         let mut session = match core.start_session(&prepared, &options) {
             Ok(value) => value,
             Err(error) if enhanced => {
@@ -2076,6 +2164,7 @@ async fn start_game_session(
                 return Err(format!("O Windows não conseguiu iniciar o emulador: {error}"));
             }
         };
+        eprintln!("UGEE launch: preload={preloaded} backend={mode} prepare_ms={prepared_ms} spawn_ms={}", launch_started.elapsed().as_millis());
         // Check only the initial startup. A legitimate dark game screen or a
         // normal exit is not grounds to terminate a running emulation session.
         if enhanced {
@@ -2086,13 +2175,17 @@ async fn start_game_session(
                     let log = graphics_runtime::inspect_log(path);
                     let polled = match core.poll_session(session.id) {
                         Ok(value) => value,
-                        Err(error) => { reasons.push(format!("Não foi possível consultar a inicialização AGE: {error}")); break; }
+                        Err(error) => { reasons.push(format!("Não foi possível consultar a inicialização gráfica: {error}")); break; }
                     };
                     session = polled;
                     let clean_exit = matches!(session.state, ProcessState::Exited { code: Some(0) } | ProcessState::Terminated { .. });
-                    let decision = graphics_runtime::startup_decision(log,
-                        session.state.is_running(), clean_exit, mode == "evolution_cpu",
-                        started.elapsed().as_millis() as u64, !can_cpu);
+                    let elapsed = started.elapsed().as_millis() as u64;
+                    let decision = if wants_presentation {
+                        graphics_runtime::presentation_startup_decision(log, session.state.is_running(), clean_exit, elapsed)
+                    } else {
+                        graphics_runtime::startup_decision(log, session.state.is_running(), clean_exit,
+                            mode == "evolution_cpu", elapsed, !can_cpu)
+                    };
                     match decision {
                         graphics_runtime::StartupDecision::Wait => std::thread::sleep(Duration::from_millis(100)),
                         graphics_runtime::StartupDecision::Continue => break,
@@ -2101,12 +2194,12 @@ async fn start_game_session(
                                 match core.terminate_session(session.id) {
                                     Ok(stopped) if !stopped.state.is_running() => session = stopped,
                                     _ => {
-                                        reasons.push("AGE: não foi possível finalizar o emulador para tentar outro backend. Feche o RetroArch normalmente.".into());
+                                        reasons.push("UGEE: não foi possível finalizar o emulador para tentar outro backend. Feche o RetroArch normalmente.".into());
                                         break;
                                     }
                                 }
                             }
-                            reasons.push(format!("AGE: inicialização {mode} incompatível ou sem confirmação gráfica."));
+                            reasons.push(format!("UGEE: inicialização {mode} incompatível ou sem confirmação gráfica."));
                             let _ = core.forget_session(session.id);
                             retry_backend = true;
                             break;
@@ -2118,14 +2211,19 @@ async fn start_game_session(
                 if retry_backend { continue; }
             }
         }
-        let backend_warning = if wants_age && mode == "original" {
-            Some("AGE indisponível nesta configuração; o jogo foi iniciado em Original para evitar tela preta.".to_owned())
+        let backend_warning = if wants_enhancement && mode == "original" {
+            Some(format!("Perfil {visual_profile} indisponível nesta configuração; o jogo foi iniciado em Original. {}", reasons.join(" ")))
+        } else if gl_retry {
+            Some(format!("Perfil {visual_profile} iniciado com OpenGL de compatibilidade. {}", reasons.join(" ")))
         } else if mode == "evolution_cpu" {
             Some("AGE em execução pela CPU (GPU não utilizada).".to_owned())
         } else if !reasons.is_empty() {
             Some(reasons.join(" "))
         } else { None };
-        chosen = Some((prepared, session, age_log, backend_warning));
+        if let Some(warning) = &backend_warning {
+            eprintln!("UGEE gráficos: {warning}");
+        }
+        chosen = Some((prepared, session, if wants_age { age_log } else { None }, backend_warning));
         break;
     }
     let Some((prepared, session, age_log, backend_warning)) = chosen else {
@@ -2570,6 +2668,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(DesktopRuntime::default()))
+        .manage(LaunchPreload::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 let runtime_state = window.app_handle().state::<Mutex<DesktopRuntime>>();
@@ -2603,6 +2702,7 @@ pub fn run() {
             remember_platform_selection,
             toggle_game_favorite,
             prepare_game_execution,
+            prime_game_launch,
             start_game_session,
             list_game_sessions,
             terminate_game_session,

@@ -20,8 +20,8 @@ impl Profile {
     fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "original" => Ok(Self::Original),
-            "aprimorado_hd" => Ok(Self::Hd),
-            "crt_classic" => Ok(Self::Crt),
+            "aprimorado_hd" | "aprimorado_hd_gl" => Ok(Self::Hd),
+            "crt_classic" | "crt_classic_gl" => Ok(Self::Crt),
             "evolution" => Ok(Self::Evolution),
             "evolution_cpu" => Ok(Self::EvolutionCpu),
             _ => Err(format!("Perfil gráfico inválido: {value}")),
@@ -163,6 +163,7 @@ fn slug(text: &str) -> String {
 }
 
 fn write_config(path: &Path, content: &str) -> Result<(), String> {
+    if fs::read_to_string(path).is_ok_and(|existing| existing == content) { return Ok(()); }
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|e| e.to_string())?
@@ -200,6 +201,10 @@ pub(super) fn configure(
     requested_profile: &str,
 ) -> Result<(), String> {
     let profile = Profile::parse(requested_profile)?;
+    let force_gl = matches!(requested_profile.trim().to_ascii_lowercase().as_str(), "aprimorado_hd_gl" | "crt_classic_gl");
+    if force_gl && !cpu_supported(args) {
+        return Err("Fallback OpenGL restrito a cores de renderização por software.".into());
+    }
     let executable = Path::new(program);
     if !executable
         .file_stem()
@@ -217,6 +222,10 @@ pub(super) fn configure(
         .parent()
         .ok_or("Pasta do RetroArch não localizada.")?;
     let mut new_args = args.clone();
+    // Force fullscreen even if a global or core configuration asks for a window.
+    if !new_args.iter().any(|arg| arg == "-f" || arg == "--fullscreen") {
+        new_args.insert(0, "--fullscreen".to_owned());
+    }
     let previous_config = option(&mut new_args, "--appendconfig")?;
     let _ = option(&mut new_args, "--set-shader")?;
     let _ = option(&mut new_args, "--log-file")?;
@@ -225,7 +234,13 @@ pub(super) fn configure(
     let shader = if matches!(profile, Profile::Original | Profile::EvolutionCpu) {
         String::new()
     } else {
-        let mut driver = config_driver(&program_dir.join("retroarch.cfg"))?;
+        // Use the same primary config as RetroArch, including explicit CLI -c.
+        let primary = new_args.iter().enumerate().filter_map(|(i,arg)| {
+            if arg == "-c" || arg == "--config" { new_args.get(i+1).map(String::as_str) }
+            else { arg.strip_prefix("--config=") }
+        }).last().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("retroarch.cfg"));
+        let primary = if primary.is_absolute() { primary } else { program_dir.join(primary) };
+        let mut driver = config_driver(&primary)?;
         // Existing appended platform options can select a context too.
         if let Some(configs) = &previous_config {
             for file in configs.split('|').filter(|v| !v.is_empty()) {
@@ -251,14 +266,16 @@ pub(super) fn configure(
         };
         // Observed black-screen regression: Windows RetroArch 1.19.1 / D3D11 / Intel HD 630
         // initialized the old shader but presented a black image with Stella.
-        // Only for the software Atari core use the simpler, validated GL route.
-        let driver = if profile == Profile::Evolution && driver == "d3d11" && stella_core(&new_args) {
+        // For HD/CRT use the simpler GL route on known software-rendered cores.
+        // Keep hardware-rendered cores on their original backend.
+        let driver = if force_gl || (driver == "d3d11" && (stella_core(&new_args) ||
+            (matches!(profile, Profile::Hd | Profile::Crt) && cpu_supported(&new_args)))) {
             driver_override = Some("gl");
             "gl"
         } else { driver };
         let ext = shader_format(driver)?;
         let folder = root.join("emuladores/age/shaders");
-        let source = folder.join(format!("{}.{ext}", if profile == Profile::Evolution { "ugee-age-safe" } else { "ugee-live" }));
+        let source = folder.join(format!("{}.{ext}", if profile == Profile::Evolution { "ugee-age-safe".to_owned() } else { format!("ugee-{}-safe", profile.preset()) }));
         let preset = folder.join(format!("ugee-{}.{ext}p", profile.preset()));
         for file in [&preset, &source] {
             if !file.is_file() {
@@ -281,7 +298,7 @@ pub(super) fn configure(
         .file_stem()
         .and_then(|v| v.to_str())
         .unwrap_or("game");
-    let id = format!("{}-{identity:016x}-{}", slug(stem), profile.id());
+    let id = format!("{}-{identity:016x}-{}{}", slug(stem), profile.id(), if force_gl { "-gl-retry" } else { "" });
     let path = dir.join(format!("{id}.cfg"));
     let log_path = dir.join(format!("{id}.log"));
     let path_arg = path_text(&path)?;
@@ -292,7 +309,7 @@ pub(super) fn configure(
         "true"
     };
     let mut content = format!(
-        "# UGEE - perfil {}\nvideo_shader_enable = \"{enable}\"\nvideo_shader = \"{shader}\"\nauto_shaders_enable = \"false\"\nvideo_smooth = \"false\"\nconfig_save_on_exit = \"false\"\n",
+        "# UGEE - perfil {}\nvideo_shader_enable = \"{enable}\"\nvideo_shader = \"{shader}\"\nauto_shaders_enable = \"false\"\nvideo_smooth = \"false\"\nvideo_fullscreen = \"true\"\nvideo_windowed_fullscreen = \"true\"\nconfig_save_on_exit = \"false\"\n",
         profile.id()
     );
     // Retain native integer scale for Original on Atari as in prior versions.
@@ -302,8 +319,8 @@ pub(super) fn configure(
         content.push_str("video_scale_integer = \"true\"\n");
     }
     // Never stack a CPU filter underneath the AGE GPU shader.
-    if profile == Profile::Evolution {
-        content.push_str("video_filter = \"\"\nvideo_windowed_fullscreen = \"true\"\ninput_shader_toggle = \"f10\"\n");
+    if matches!(profile, Profile::Evolution | Profile::Hd | Profile::Crt) {
+        content.push_str("video_filter = \"\"\ninput_shader_toggle = \"f10\"\n");
     } else if profile == Profile::EvolutionCpu {
         if !cpu_supported(&new_args) {
             return Err("O core não possui caminho CPU AGE validado.".into());
@@ -315,9 +332,7 @@ pub(super) fn configure(
     }
     if let Some(driver) = driver_override {
         content.push_str(&format!("video_driver = \"{driver}\"\n"));
-        if profile == Profile::Evolution {
-            content.push_str("video_context_driver = \"\"\n");
-        }
+        content.push_str("video_context_driver = \"\"\n");
     }
     write_config(&path, &content)?;
     // Preserve the existing Atari fullscreen/audio config; this config goes last.
@@ -355,7 +370,7 @@ pub(super) fn inspect_log(path: &Path) -> StartupLog {
     if file.take(512 * 1024).read_to_end(&mut bytes).is_err() { return StartupLog::default(); }
     let log = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
     let shader_failed = log.lines().any(|line| {
-        (line.contains("[error]") || line.contains("failed to") || line.contains("stock glsl"))
+        (line.contains("[error]") || line.contains("failed to") || line.contains("stock glsl") || line.contains("loading stock shader"))
             && (line.contains("shader") || line.contains("slang") || line.contains("glsl"))
     });
     let filter_failed = log.lines().any(|line| {
@@ -368,6 +383,7 @@ pub(super) fn inspect_log(path: &Path) -> StartupLog {
     let filter_loaded = !filter_failed && log.lines().any(|line| {
         line.contains("[softfilter]") && line.contains("found plug:") && line.contains("ugee_age_cpu")
     }) && log.contains("threads for softfilter");
+    let safe_slang = ["ugee-age-safe.slang", "ugee-hd-safe.slang", "ugee-crt-safe.slang"].iter().any(|name| log.contains(name));
     let failed = driver_failed || filter_failed || (!filter_loaded && shader_failed);
     let is_software = |line: &str| {
         ["gdi generic", "llvmpipe", "swiftshader", "microsoft basic render", "softpipe"]
@@ -386,9 +402,9 @@ pub(super) fn inspect_log(path: &Path) -> StartupLog {
     StartupLog {
         ready: log.contains("[display]: found display driver"),
         shader_loaded: !shader_failed && !driver_failed && ((log.contains("using glsl version 120") && log.contains("loaded 1 program(s)"))
-            || (log.contains("ugee-age-safe.slang") && log.contains("building pass #0"))),
+            || (safe_slang && log.contains("building pass #0"))),
         filter_loaded: !driver_failed && filter_loaded,
-        compiling: log.contains("ugee-age-safe.slang") || log.contains("using glsl version 120") || log.contains("ugee_age_cpu"),
+        compiling: safe_slang || log.contains("using glsl version 120") || log.contains("ugee_age_cpu"),
         failed,
         software_gpu,
     }
@@ -419,6 +435,23 @@ pub(super) fn startup_decision(log: StartupLog, running: bool, clean_exit: bool,
     StartupDecision::Wait
 }
 
+/// HD/CRT may work with a software OpenGL adapter. Retry only on explicit
+/// graphics errors or failed initialization, never based on pixels or color.
+pub(super) fn presentation_startup_decision(log: StartupLog, running: bool,
+    clean_exit: bool, elapsed_ms: u64) -> StartupDecision {
+    if !running {
+        return if !clean_exit && (!log.ready || log.failed) { StartupDecision::Retry }
+            else { StartupDecision::Continue };
+    }
+    if log.failed { return StartupDecision::Retry; }
+    if log.ready && log.shader_loaded { return StartupDecision::Continue; }
+    if elapsed_ms >= 10_000 {
+        return if log.compiling && !log.ready { StartupDecision::Retry }
+            else { StartupDecision::Continue };
+    }
+    StartupDecision::Wait
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -435,7 +468,7 @@ mod tests {
             let shaders = root.join("emuladores/age/shaders");
             fs::create_dir_all(&shaders).unwrap();
             for ext in ["glsl", "slang"] {
-                fs::write(shaders.join(format!("ugee-live.{ext}")), b"test").unwrap();
+                for name in ["ugee-hd-safe", "ugee-crt-safe"] { fs::write(shaders.join(format!("{name}.{ext}")), b"test").unwrap(); }
                 fs::write(shaders.join(format!("ugee-age-safe.{ext}")), b"test").unwrap();
                 for mode in ["hd", "crt", "evolution"] {
                     fs::write(shaders.join(format!("ugee-{mode}.{ext}p")), b"test").unwrap();
@@ -500,6 +533,20 @@ mod tests {
                     &a[a.len() - 3..],
                     &["-L", "C:/core path/core.dll", "C:/ROM path/game.rom"]
                 );
+            }
+        }
+    }
+    #[test]
+    fn fullscreen_for_all_platforms_and_profiles() {
+        let f = Fixture::new();
+        for platform in ["atari2600", "snes", "nes", "megadrive", "psx", "gba", "n64"] {
+            for profile in ["original", "aprimorado_hd", "crt_classic", "evolution"] {
+                let args = f.run(platform, "gl", profile).unwrap();
+                assert_eq!(args.iter().filter(|arg| *arg == "-f" || *arg == "--fullscreen").count(),1);
+                let cfg = config(&args);
+                assert!(cfg.contains("video_fullscreen = \"true\""));
+                assert!(cfg.contains("video_windowed_fullscreen = \"true\""));
+                assert!(!cfg.contains("video_aspect_ratio"));
             }
         }
     }
@@ -648,4 +695,73 @@ mod tests {
         let a = f.run("nes", "vulkan", "evolution").unwrap();
         assert!(!config(&a).contains("video_driver"));
     }
+    #[test]
+    fn hd_crt_stella_d3d11_use_direct_gl_and_clear_filters() {
+        let f = Fixture::new();
+        let program = f.0.join("RetroArch/retroarch.exe");
+        fs::write(f.0.join("RetroArch/retroarch.cfg"), "video_driver = \"d3d11\"\nvideo_filter = \"old.filt\"\n").unwrap();
+        for (profile,preset) in [("aprimorado_hd", "ugee-hd.glslp"), ("crt_classic", "ugee-crt.glslp")] {
+            let mut args = vec!["-L".into(), "C:/cores/stella_libretro.dll".into(), "C:/roms/a.a26".into()];
+            configure(program.to_str().unwrap(), &mut args, Some(&f.0), "atari2600", "a.a26", profile).unwrap();
+            let cfg = config(&args);
+            assert!(cfg.contains("video_driver = \"gl\""));
+            assert!(cfg.contains("video_context_driver = \"\""));
+            assert!(cfg.contains("video_filter = \"\""));
+            assert!(cfg.contains("input_shader_toggle = \"f10\""));
+            assert!(args.iter().any(|arg| arg.ends_with(preset)));
+            assert!(!fs::read_to_string(f.0.join("RetroArch/retroarch.cfg")).unwrap().contains("video_driver = \"gl\""));
+        }
+    }
+    #[test]
+    fn hd_crt_log_and_recovery() {
+        let f = Fixture::new();
+        let path = f.0.join("log.txt");
+        for name in ["hd", "crt"] {
+            fs::write(&path, format!("[INFO] [slang]: Compiling shader: ugee-{name}-safe.slang\n[INFO] [slang]: Building pass #0 (N/A)\n[INFO] [Display]: Found display driver: glcore.")).unwrap();
+            let log = inspect_log(&path);
+            assert!(log.shader_loaded && log.ready);
+            assert_eq!(presentation_startup_decision(log,true,false,100),StartupDecision::Continue);
+        }
+        fs::write(&path, "[INFO] [GLCore]: Loading stock shader.\n[INFO] [Display]: Found display driver: glcore.").unwrap();
+        assert!(inspect_log(&path).failed);
+        let failed = StartupLog {failed:true,ready:true,..Default::default()};
+        assert_eq!(presentation_startup_decision(failed,true,false,100),StartupDecision::Retry);
+        assert_eq!(presentation_startup_decision(failed,false,true,100),StartupDecision::Continue);
+        let software = StartupLog {software_gpu:true,ready:true,shader_loaded:true,..Default::default()};
+        assert_eq!(presentation_startup_decision(software,true,false,100),StartupDecision::Continue);
+    }
+
+    #[test]
+    fn hd_crt_use_explicit_primary_config_and_preserve_hardware_core_driver() {
+        let f=Fixture::new();
+        let program=f.0.join("RetroArch/retroarch.exe");
+        fs::write(f.0.join("RetroArch/retroarch.cfg"), "video_driver = \"gl\"\n").unwrap();
+        let custom=f.0.join("custom.cfg");
+        fs::write(&custom, "video_driver = \"d3d11\"\n").unwrap();
+        for profile in ["aprimorado_hd","crt_classic"] {
+            for (core,expected) in [("snes9x_libretro.dll","glslp"),("mupen64plus_next_libretro.dll","slangp")] {
+                let mut args=vec!["-c".into(),custom.to_string_lossy().into_owned(),"-L".into(),core.into(),"game".into()];
+                configure(program.to_str().unwrap(), &mut args, Some(&f.0), "platform", "game", profile).unwrap();
+                assert!(args.iter().any(|a| a.starts_with("--set-shader=") && a.ends_with(expected)));
+                assert_eq!(config(&args).contains("video_driver = \"gl\""),expected=="glslp");
+            }
+        }
+    }
+
+    #[test]
+    fn explicit_gl_retry_keeps_effect_and_does_not_override_hardware_core() {
+        let f=Fixture::new();
+        let program=f.0.join("RetroArch/retroarch.exe");
+        fs::write(f.0.join("RetroArch/retroarch.cfg"), "video_driver = \"vulkan\"\n").unwrap();
+        for (id,mode) in [("aprimorado_hd_gl","hd"),("crt_classic_gl","crt")] {
+            let mut args=vec!["-L".into(),"snes9x_libretro.dll".into(),"game".into()];
+            configure(program.to_str().unwrap(),&mut args,Some(&f.0),"snes","game",id).unwrap();
+            assert!(args.iter().any(|a| a.ends_with(&format!("ugee-{mode}.glslp"))));
+            assert!(args.iter().any(|a| a.ends_with("-gl-retry.log")));
+            assert!(config(&args).contains("video_driver = \"gl\""));
+            let mut args=vec!["-L".into(),"mupen64plus_next_libretro.dll".into(),"game".into()];
+            assert!(configure(program.to_str().unwrap(),&mut args,Some(&f.0),"n64","game",id).is_err());
+        }
+    }
+
 }

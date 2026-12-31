@@ -36,7 +36,7 @@ const profile={id:"directions-only",displayName:"Direcional personalizado",deadz
  {control:"up",source:{kind:"axis",index:1,direction:"negative"}},
  {control:"down",source:{kind:"axis",index:1,direction:"positive"}}
 ]};
-let pendingPage=null, calls=[], queryCalls=[], launches=[], rejectLaunch=null, listener, callbacks=new Map(), nextCB=0;
+let pendingPage=null, calls=[], queryCalls=[], primeCalls=[], launches=[], rejectLaunch=null, listener, callbacks=new Map(), nextCB=0;
 w.__TAURI_INTERNALS__={
  transformCallback(callback){const id=++nextCB;callbacks.set(id,callback);return id},
  invoke(command,args){
@@ -52,6 +52,7 @@ w.__TAURI_INTERNALS__={
      case "load_input_profiles":return Promise.resolve({sourceFile:"mock",profiles:[profile]});
      case "load_game_carousel_assets":return Promise.resolve([]);
      case "load_game_details":return Promise.resolve({...entry(args.entryIndex),mediaAssets:[],imageDataUrl:null,screenshotDataUrl:null,fanartDataUrl:null,videoDataUrl:"data:video/mp4;base64,AAAA"});
+     case "prime_game_launch":primeCalls.push(args.entryIndex);return Promise.resolve(true);
      case "start_game_session":launches.push(args.entryIndex);return new Promise((resolve,reject)=>{rejectLaunch=reject;});
      case "list_game_sessions":return Promise.resolve([]);
      default:return Promise.resolve(null);
@@ -71,10 +72,16 @@ try{
  key("a");
  await until(()=>screen()==="games" && selected()===0,"keyboard A enters platform");
  assert.ok(noDrawers());
+ await until(()=>primeCalls.includes(0),"first game speculative preload");
  key("ArrowRight");assert.equal(selected(),1);
  key("ArrowLeft");assert.equal(selected(),0,"left no longer exits games");
  key("ArrowDown");assert.equal(selected(),1);
  key("ArrowUp");assert.equal(selected(),0);
+ key("ArrowRight");key("ArrowRight");key("ArrowRight");
+ await until(()=>primeCalls.includes(3),"latest selection preloaded");
+ assert.ok(!primeCalls.includes(1)&&!primeCalls.includes(2));
+ assert.equal(launches.length,0);
+ key("ArrowLeft");key("ArrowLeft");key("ArrowLeft");assert.equal(selected(),0);
  // A real user selecting last item of page 1 then scrolling rapidly.
  const last=$("game-carousel").querySelector('[data-item-id="39"]');
  assert.ok(last,"wrapped marquee is visible");
@@ -168,5 +175,5 @@ try{
  key("Escape");assert.equal(screen(),"platforms");
  assert.deepEqual(errors,[]);
  assert.ok(listener);
- console.log("PASS: 447 games / 12 pages; rapid cross-page navigation, queued A, cancelled pending A, no unexpected drawer/stale placeholder, keyboard A/B and all arrows, standard fallbacks, custom USB calibration and mouse buttons");
+ console.log("PASS: debounced selected-game warming; 447 games / 12 pages; rapid cross-page navigation, queued A, cancelled pending A, no unexpected drawer/stale placeholder, keyboard A/B and all arrows, standard fallbacks, custom USB calibration and mouse buttons");
 }finally{dom.window.close()}
